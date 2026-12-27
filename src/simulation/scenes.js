@@ -1,7 +1,8 @@
 // Adegan (scene) penggambaran tiap skenario simulasi di Canvas 2D.
 import { FLUIDS } from '../data/fluids.js';
-import { fmt1, fmtSigned1 } from '../lib/format.js';
+import { fmt1, fmtFlow, fmtSigned1 } from '../lib/format.js';
 import { drawArrow, drawCSBox, drawDottedText } from './draw.js';
+import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
 import { drawHoverHighlight, markLabel, markPart, markTextLabel, mathTagWithInspect, resetInspect, tagWithInspect } from './inspect.js';
 
 export function drawTankScene(ctx, s, parts, viewW, viewH) {
@@ -102,47 +103,283 @@ export function drawTankScene(ctx, s, parts, viewW, viewH) {
 export function drawHydraulicScene(ctx, s, parts, viewW, viewH) {
   const fl = FLUIDS[s.fluid];
   const narrow = viewW < 520;
-  const midY = viewH / 2, pipeLen = Math.min(540, viewW - 140), pipeH = 54;
-  const x0 = (viewW - pipeLen) / 2, y0 = midY - pipeH / 2, cylW = 48;
-  markPart(s, 'master', { x: x0 - cylW, y: midY - 46, w: cylW, h: 92 });
-  markPart(s, 'kaliper', { x: x0 + pipeLen, y: midY - 46, w: cylW, h: 92 });
-  markPart(s, 'pipe', { x: x0, y: y0, w: pipeLen, h: pipeH });
-  ctx.fillStyle = '#1d1d20'; ctx.strokeStyle = 'rgba(237,237,237,0.35)'; ctx.lineWidth = 1.5;
-  ctx.fillRect(x0 - cylW, midY - 46, cylW, 92); ctx.strokeRect(x0 - cylW, midY - 46, cylW, 92);
-  ctx.fillRect(x0 + pipeLen, midY - 46, cylW, 92); ctx.strokeRect(x0 + pipeLen, midY - 46, cylW, 92);
-  const osc = Math.sin(s.time * 2.2) * (s.mIn / 15) * 6;
-  ctx.fillStyle = '#323238'; ctx.fillRect(x0 - 16 + osc, midY - 40, 12, 80); ctx.fillRect(x0 + pipeLen + 4 + osc, midY - 40, 12, 80);
-  ctx.fillStyle = fl.tint; ctx.fillRect(x0, y0, pipeLen, pipeH);
-  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
-    ctx.fillStyle = 'rgba(56,189,248,0.14)'; ctx.fillRect(x0, y0, pipeLen, pipeH);
+  const veryShort = viewH < 285;
+  const hyd = computeHydraulicBalance({
+    mIn: s.mIn,
+    hydFrontBias: s.hydFrontBias,
+    hydLeak: s.hydLeak,
+    hydAirBubble: s.hydAirBubble,
+    hydBubbleMass: s.hydBubbleMass,
+    hydBubbleRate: s.hydBubbleRate,
+  });
+
+  const midY = veryShort ? viewH * 0.49 : viewH * 0.5;
+  const stepY = veryShort ? 38 : narrow ? 44 : 62;
+  const branchYs = [
+    midY - stepY * 1.5,
+    midY - stepY * 0.5,
+    midY + stepY * 0.5,
+    midY + stepY * 1.5,
+  ];
+  const branchH = veryShort ? 15 : narrow ? 18 : 24;
+  const mainPipeH = veryShort ? 24 : narrow ? 28 : 38;
+
+  const masterW = narrow ? 26 : 44;
+  const masterH = narrow ? 70 : 96;
+  const xMaster = narrow ? 10 : Math.max(58, viewW * 0.08);
+  const xPipeStart = xMaster + masterW;
+  const xManifold = narrow ? Math.round(viewW * 0.35) : Math.round(viewW * 0.33);
+  const manifoldW = narrow ? 14 : 24;
+  const xBranchStart = xManifold + manifoldW;
+  const calW = narrow ? 22 : 34;
+  const calH = branchH + (narrow ? 10 : 14);
+  const xCal = narrow ? viewW - 88 : viewW - Math.max(156, viewW * 0.19);
+  const branchLen = Math.max(36, xCal - xBranchStart);
+  const manTop = branchYs[0] - branchH / 2 - (narrow ? 6 : 10);
+  const manBot = branchYs[3] + branchH / 2 + (narrow ? 6 : 10);
+  const manH = manBot - manTop;
+  const osc = Math.sin(s.time * 2.2) * (s.mIn / 15) * (narrow ? 3 : 5);
+
+  const wheels = [
+    { key: 'FL', label: 'FL', rate: hyd.mFL, y: branchYs[0], isFront: true },
+    { key: 'FR', label: 'FR', rate: hyd.mFR, y: branchYs[1], isFront: true },
+    { key: 'BL', label: 'BL', rate: hyd.mBL, y: branchYs[2], isFront: false },
+    { key: 'BR', label: 'BR', rate: hyd.mBR, y: branchYs[3], isFront: false },
+  ];
+
+  // Daftarkan hitbox komponen
+  markPart(s, 'master', { x: xMaster, y: midY - masterH / 2, w: masterW, h: masterH });
+  markPart(s, 'mainPipe', { x: xPipeStart, y: midY - mainPipeH / 2, w: Math.max(10, xManifold - xPipeStart), h: mainPipeH });
+  markPart(s, 'manifold', { x: xManifold, y: manTop, w: manifoldW, h: manH });
+  for (const w of wheels) {
+    markPart(s, `branch${w.key}`, { x: xBranchStart, y: w.y - branchH / 2, w: branchLen, h: branchH });
+    markPart(s, `caliper${w.key}`, { x: xCal, y: w.y - calH / 2, w: calW, h: calH });
   }
-  ctx.strokeStyle = 'rgba(237,237,237,0.5)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + pipeLen, y0); ctx.moveTo(x0, y0 + pipeH); ctx.lineTo(x0 + pipeLen, y0 + pipeH); ctx.stroke();
+
+  // Sorotan CV halus saat fokus atau hover CV
+  const csX = s.hydBoundary === 'pipe'
+    ? xPipeStart + (narrow ? 12 : 24)
+    : xMaster + masterW - (narrow ? 10 : 16) + osc;
+  const csRight = s.hydBoundary === 'pipe'
+    ? xCal - (narrow ? 12 : 24)
+    : xCal + (narrow ? 10 : 16) + osc;
+  const csW = Math.max(40, csRight - csX);
+  const csY = manTop - (narrow ? 5 : 8);
+  const csH = manH + (narrow ? 10 : 16);
+  const csBot = csY + csH;
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.11)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  // Master silinder + piston
+  ctx.fillStyle = '#1d1d20';
+  ctx.strokeStyle = 'rgba(237,237,237,0.38)';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(xMaster, midY - masterH / 2, masterW, masterH);
+  ctx.strokeRect(xMaster, midY - masterH / 2, masterW, masterH);
+  ctx.fillStyle = '#32323a';
+  ctx.fillRect(xMaster + masterW - (narrow ? 10 : 14) + osc, midY - masterH / 2 + 5, narrow ? 7 : 10, masterH - 10);
+
+  // Saluran utama
+  ctx.fillStyle = '#151518';
+  ctx.fillRect(xPipeStart, midY - mainPipeH / 2, xManifold - xPipeStart, mainPipeH);
+  ctx.fillStyle = fl.tint;
+  ctx.fillRect(xPipeStart, midY - mainPipeH / 2 + 2, xManifold - xPipeStart, mainPipeH - 4);
+  ctx.strokeStyle = 'rgba(237,237,237,0.48)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(xPipeStart, midY - mainPipeH / 2); ctx.lineTo(xManifold, midY - mainPipeH / 2);
+  ctx.moveTo(xPipeStart, midY + mainPipeH / 2); ctx.lineTo(xManifold, midY + mainPipeH / 2);
+  ctx.stroke();
+
+  // Blok manifold pembagi 4 roda
+  ctx.fillStyle = '#1a1a1f';
+  ctx.fillRect(xManifold, manTop, manifoldW, manH);
+  ctx.fillStyle = fl.tint;
+  ctx.fillRect(xManifold + 2, manTop + 2, manifoldW - 4, manH - 4);
+  ctx.strokeStyle = 'rgba(237,237,237,0.5)';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(xManifold, manTop, manifoldW, manH);
+
+  // 4 cabang roda + kaliper
+  for (const w of wheels) {
+    const by0 = w.y - branchH / 2;
+    ctx.fillStyle = '#151518';
+    ctx.fillRect(xBranchStart, by0, branchLen, branchH);
+    const tintAlpha = s.mIn > 0.05 ? (w.isFront ? 0.95 : 0.72) : 0.25;
+    ctx.save();
+    ctx.globalAlpha = tintAlpha;
+    ctx.fillStyle = fl.tint;
+    ctx.fillRect(xBranchStart, by0 + 2, branchLen, branchH - 4);
+    ctx.restore();
+    ctx.strokeStyle = w.isFront ? 'rgba(237,237,237,0.52)' : 'rgba(237,237,237,0.36)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(xBranchStart, by0); ctx.lineTo(xCal, by0);
+    ctx.moveTo(xBranchStart, by0 + branchH); ctx.lineTo(xCal, by0 + branchH);
+    ctx.stroke();
+
+    // Kaliper roda
+    ctx.fillStyle = '#1d1d20';
+    ctx.strokeStyle = 'rgba(237,237,237,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(xCal, w.y - calH / 2, calW, calH);
+    ctx.strokeRect(xCal, w.y - calH / 2, calW, calH);
+    // Piston kaliper bergerak kecil
+    ctx.fillStyle = '#32323a';
+    const wShift = osc * (w.rate / Math.max(0.5, s.mIn || 1)) * 1.4;
+    ctx.fillRect(xCal + 3 + wShift, w.y - calH / 2 + 4, narrow ? 6 : 9, calH - 8);
+  }
+
+  // Visual gelembung udara (kompresibel) di jalur utama — menyusut saat tekanan/massa tersimpan naik
+  if (s.hydAirBubble) {
+    const bx = xPipeStart + (xManifold - xPipeStart) * 0.52;
+    const by = midY - 1;
+    const maxR = narrow ? 10 : 16;
+    const compFrac = Math.min(1, hyd.bubbleMass / 10.0);
+    const rx = maxR * (1 - compFrac * 0.42);
+    const ry = (mainPipeH * 0.34) * (1 - compFrac * 0.38);
+    ctx.save();
+    // Ring luar putus-putus: ukuran awal sebelum terkompresi
+    ctx.strokeStyle = 'rgba(217, 155, 38, 0.45)';
+    ctx.setLineDash([3, 2]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, maxR, mainPipeH * 0.34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Isi gelembung udara
+    ctx.fillStyle = 'rgba(217, 155, 38, 0.34)';
+    ctx.strokeStyle = '#d99b26';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, Math.max(4, rx), Math.max(3, ry), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    markPart(s, 'airBubble', { x: bx - maxR - 3, y: by - mainPipeH * 0.4, w: (maxR + 3) * 2, h: mainPipeH * 0.8 });
+    tagWithInspect(
+      ctx, s, 'airBubbleTag',
+      bx, midY - mainPipeH / 2 - (narrow ? 12 : 16),
+      narrow ? 'Udara' : 'Gelembung udara', '#d99b26', 'center',
+    );
+  }
+
+  // Partikel aliran: 0..15 saluran utama, 16..59 cabang 4 roda, 60..67 tetesan bocor
   if (s.showParticles) {
-    for (const p of parts) {
-      ctx.fillStyle = s.mIn > 0.05 ? fl.top : '#85858b';
-      ctx.beginPath(); ctx.arc(x0 + 6 + p.t * (pipeLen - 12), midY + p.lane * (pipeH - 14), p.size, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (i < 16) {
+        const px = xPipeStart + 4 + p.t * Math.max(8, xManifold - xPipeStart - 8);
+        const py = midY + p.lane * (mainPipeH - 10);
+        ctx.fillStyle = s.mIn > 0.05 ? '#4cc38a' : '#85858b';
+        ctx.beginPath(); ctx.arc(px, py, p.size * 0.95, 0, Math.PI * 2); ctx.fill();
+      } else if (i < 60) {
+        const w = wheels[i % 4];
+        const px = xBranchStart + 4 + p.t * Math.max(8, branchLen - 8);
+        const py = w.y + p.lane * (branchH - 8);
+        ctx.fillStyle = w.rate > 0.05 ? (w.isFront ? fl.top : '#a1a1a6') : '#52525b';
+        ctx.beginPath(); ctx.arc(px, py, p.size * (w.isFront ? 0.92 : 0.78), 0, Math.PI * 2); ctx.fill();
+      } else if (s.hydLeak && hyd.leakRate > 0.05) {
+        const leakX = xManifold + manifoldW * 0.5;
+        const dripLen = veryShort ? 36 : narrow ? 46 : 60;
+        const px = leakX + p.lane * 7;
+        const py = manBot + 4 + p.t * dripLen;
+        ctx.fillStyle = '#e5484d';
+        ctx.beginPath(); ctx.arc(px, py, p.size * 0.95, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
-  const csX = s.hydBoundary === 'pipe' ? x0 + 36 : x0 - 16 + osc;
-  const csW = s.hydBoundary === 'pipe' ? pipeLen - 72 : pipeLen + 36;
+
+  // Visual kebocoran di bawah blok manifold
+  if (s.hydLeak) {
+    const leakX = xManifold + manifoldW * 0.5;
+    ctx.save();
+    ctx.strokeStyle = '#e5484d';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(leakX - 6, manBot - 2);
+    ctx.lineTo(leakX + 6, manBot + 2);
+    ctx.stroke();
+    ctx.restore();
+    markPart(s, 'leakCrack', { x: leakX - 12, y: manBot - 8, w: 24, h: 20 });
+    if (hyd.leakRate > 0.05) {
+      drawArrow(ctx, leakX, manBot + 6, leakX, Math.min(viewH - 10, manBot + (veryShort ? 32 : 44)), '#e5484d', 2);
+    }
+    tagWithInspect(
+      ctx, s, 'leakTag',
+      leakX - (narrow ? 10 : 16),
+      Math.min(viewH - 14, csBot + (veryShort ? 20 : 24)),
+      narrow ? `Bocor ${fmt1(hyd.leakRate)}` : `Bocor = ${fmt1(hyd.leakRate)} kg/s`,
+      '#e5484d', 'right',
+    );
+  }
+
+  // Kotak CS (pipa/manifold kaku vs menempel piston)
   const csLabelText = s.hydBoundary === 'pipe'
-    ? (narrow ? 'CS · Pipa kaku' : 'CS · Pipa kaku (disarankan)')
+    ? (narrow ? 'CS · Manifold kaku' : 'CS · Pipa & manifold kaku (disarankan)')
     : (narrow ? 'CS · Ujung piston' : 'CS · Menempel piston (bergerak)');
-  const csLabels = drawCSBox(ctx, s, csX, y0 - 10, csW, pipeH + 20, csLabelText, s.hydBoundary === 'piston', {
+  const csLabels = drawCSBox(ctx, s, csX, csY, csW, csH, csLabelText, s.hydBoundary === 'piston', {
     movingLabel: narrow ? 'batas bergerak' : 'batas bergerak (padat)',
+    csAlign: s.hydBoundary === 'piston' ? 'left' : (narrow ? 'center' : 'left'),
+    labelPill: true,
+    labelLift: narrow ? 4 : 4,
   });
   markLabel(s, 'csLabel', csLabels.csLabel);
   markLabel(s, 'movingBoundary', csLabels.movingLabel);
-  if (s.mIn > 0.05) {
-    const aLen = 28 + (s.mIn / 15) * 32;
-    drawArrow(ctx, Math.max(8, x0 - cylW - 14 - aLen * 0.5), midY, x0 - cylW - 4, midY, '#4cc38a', 2);
-    drawArrow(ctx, x0 + pipeLen + cylW + 4, midY, Math.min(viewW - 8, x0 + pipeLen + cylW + 14 + aLen * 0.5), midY, '#e5484d', 2);
+
+  // Panah aliran masuk di kiri master
+  if (s.mIn > 0.05 && !narrow) {
+    const aLen = 20 + (s.mIn / 15) * 24;
+    drawArrow(ctx, Math.max(8, xMaster - 10 - aLen * 0.6), midY, xMaster - 4, midY, '#4cc38a', 2);
   }
-  const nameY = narrow ? (viewW < 360 ? midY - 94 : midY - 86) : (s.hydBoundary === 'piston' ? midY - 76 : midY - 64);
-  tagWithInspect(ctx, s, 'masterLabel', x0 - cylW / 2, nameY, 'Master', '#ededed', 'center');
-  tagWithInspect(ctx, s, 'kaliperLabel', x0 + pipeLen + cylW / 2, nameY, 'Kaliper', '#ededed', 'center');
-  mathTagWithInspect(ctx, s, 'flowTag', viewW / 2, midY + pipeH / 2 + 34, 'm', 'in', true, ` = ${fmt1(s.mIn)} kg/s  ·  dm/dt = 0,0`, '#a1a1a6', 'center');
+  tagWithInspect(
+    ctx, s, 'masterLabel',
+    narrow ? 8 : xMaster + masterW / 2,
+    midY - masterH / 2 - (narrow ? 12 : 12),
+    'Master', '#ededed', narrow ? 'left' : 'center',
+  );
+  mathTagWithInspect(
+    ctx, s, 'mInTag',
+    narrow ? 8 : Math.max(10, xMaster - 6),
+    midY + masterH / 2 + (narrow ? 20 : 20),
+    'm', 'in', true, narrow ? ` = ${fmt1(s.mIn)}` : ` = ${fmt1(s.mIn)} kg/s`,
+    '#4cc38a', 'left',
+  );
+
+  // Tag debit massa untuk tiap roda (FL, FR, BL, BR)
+  for (const w of wheels) {
+    const tagText = narrow ? `${w.label} ${fmtFlow(w.rate)}` : `${w.label} · ${fmtFlow(w.rate)} kg/s`;
+    tagWithInspect(
+      ctx, s, `wheelTag${w.key}`,
+      xCal + calW + (narrow ? 5 : 10),
+      w.y,
+      tagText,
+      w.isFront ? '#ededed' : '#a1a1a6',
+      'left',
+    );
+  }
+
+  // Ringkasan neraca di bagian bawah
+  const netColor = Math.abs(hyd.imbalance) > 0.05 ? (s.hydLeak ? '#e5484d' : '#d99b26') : '#38bdf8';
+  const netX = s.hydLeak
+    ? (narrow ? viewW - 8 : Math.max(xManifold + 160, viewW * 0.6))
+    : (narrow ? viewW - 8 : viewW * 0.5);
+  const netAlign = s.hydLeak ? (narrow ? 'right' : 'center') : (narrow ? 'right' : 'center');
+  const netRest = narrow
+    ? ` = ${fmtSigned1(hyd.imbalance)}`
+    : ` = ${fmtSigned1(hyd.imbalance)} kg/s  ·  Σṁ_roda = ${fmt1(hyd.wheelsTotal)}`;
+  mathTagWithInspect(
+    ctx, s, 'flowTag',
+    netX,
+    Math.min(viewH - 14, csBot + (veryShort ? 20 : 24)),
+    s.hydAirBubble ? 'd(ρV)/dt' : 'Δṁ', '', false,
+    s.hydAirBubble && !narrow
+      ? ` = ${fmtSigned1(hyd.bubbleRate)} kg/s  ·  Σṁ_roda = ${fmt1(hyd.wheelsTotal)}`
+      : netRest,
+    netColor, netAlign,
+  );
 }
 
 export function drawMovingScene(ctx, s, parts, viewW, viewH) {
@@ -236,108 +473,1170 @@ export function drawMovingScene(ctx, s, parts, viewW, viewH) {
   }
 }
 
-export function drawNozzleScene(ctx, s, parts, viewW, viewH) {
+export function drawJetScene(ctx, s, parts, viewW, viewH) {
   const fl = FLUIDS[s.fluid];
   const narrow = viewW < 520;
-  const compactForce = viewW < 860;
   const veryShort = viewH < 290;
-  // Nozzle (Momentum Flow)
-  const midY = veryShort ? viewH / 2 - 4 : viewH / 2 + 4;
-  const nozW = Math.min(280, viewW * 0.36);
-  const xLeft = (viewW - nozW) / 2 - 12, xRight = xLeft + nozW;
-  const rIn = narrow ? (veryShort ? 40 : 44) : 58;
-  const ratio = Math.max(0.28, Math.min(0.88, s.vIn / Math.max(s.vOut, 0.5)));
-  const rOut = Math.max(14, rIn * Math.sqrt(ratio)), pipeExt = Math.max(64, xLeft - 44);
-  const mountX = xLeft + nozW * 0.38;
-  const mountH = veryShort ? 36 : 46;
-  const jetLen = Math.max(0, Math.min(viewW - xRight - 16, 150));
-  markPart(s, 'inlet', { x: Math.max(0, xLeft - pipeExt), y: midY - rIn, w: pipeExt, h: rIn * 2 });
-  markPart(s, 'flange', { x: xLeft - 7, y: midY - rIn - 8, w: 14, h: (rIn + 8) * 2 }, { x: xLeft - 4, y: midY - rIn - 8, w: 8, h: (rIn + 8) * 2 });
-  markPart(s, 'mount', { x: mountX - 18, y: midY + rIn - 8, w: 36, h: mountH });
-  if (s.mIn > 0.05 && jetLen > 0) markPart(s, 'jet', { x: xRight, y: midY - rOut * 1.2, w: jetLen, h: rOut * 2.4 });
+  const midY = veryShort ? viewH / 2 - 2 : viewH / 2 + 2;
+  const theta = (s.jetAngle * Math.PI) / 180;
+  const cosT = Math.abs(Math.cos(theta)) < 1e-9 ? 0 : Math.cos(theta);
+  const sinT = Math.abs(Math.sin(theta)) < 1e-9 ? 0 : Math.sin(theta);
 
-  ctx.fillStyle = '#1f1f24'; ctx.strokeStyle = 'rgba(237,237,237,0.25)'; ctx.lineWidth = 1.5;
-  ctx.fillRect(mountX - 18, midY + rIn - 8, 36, mountH); ctx.strokeRect(mountX - 18, midY + rIn - 8, 36, mountH);
-  ctx.strokeStyle = 'rgba(237,237,237,0.35)';
-  ctx.beginPath(); ctx.moveTo(mountX - 42, midY + rIn + mountH - 8); ctx.lineTo(mountX + 42, midY + rIn + mountH - 8); ctx.stroke();
+  const nozzleX = narrow ? 38 : Math.max(76, viewW * 0.14);
+  const xImpact = narrow ? viewW * 0.52 : viewW * 0.5;
+  const wallX = narrow ? viewW - 22 : Math.min(viewW - 104, xImpact + 190);
+  const jetH = narrow ? 18 : 24;
+  const splitH = jetH * 0.56;
+  const plateHalf = narrow ? 34 : 46;
+  const streamLen = narrow ? (veryShort ? 56 : 70) : Math.min(112, viewH * 0.29);
+  const gapFor = (branch) => branch * (jetH * 0.32 + Math.max(0, -cosT) * (narrow ? 14 : 18) + (s.jetAngle < 20 ? 5 : 0));
 
-  ctx.fillStyle = fl.tint; ctx.fillRect(xLeft - pipeExt, midY - rIn, pipeExt, rIn * 2);
-  ctx.beginPath(); ctx.moveTo(xLeft, midY - rIn); ctx.lineTo(xRight, midY - rOut); ctx.lineTo(xRight, midY + rOut); ctx.lineTo(xLeft, midY + rIn); ctx.closePath();
-  ctx.fillStyle = fl.tint; ctx.fill();
-  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
-    ctx.fillStyle = 'rgba(56,189,248,0.14)'; ctx.fill();
-  }
+  const csW = narrow ? 84 : 148;
+  const csH = narrow ? (veryShort ? 104 : 116) : 158;
+  const csX = xImpact - csW * 0.5;
+  const csY = midY - csH * 0.5;
 
+  // Hitbox komponen (urutan belakang -> depan, dipakai resolveInspect dan drawHoverHighlight).
+  const nozVis = { x: Math.max(0, nozzleX - 38), y: midY - jetH * 0.9, w: 38, h: jetH * 1.8 };
+  markPart(s, 'nozzleMouth', nozVis);
   if (s.mIn > 0.05) {
-    const grad = ctx.createLinearGradient(xRight, midY, xRight + jetLen, midY);
-    grad.addColorStop(0, 'rgba(217, 155, 38, 0.28)'); grad.addColorStop(1, 'rgba(217, 155, 38, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.moveTo(xRight, midY - rOut); ctx.lineTo(xRight + jetLen, midY - rOut * 1.15); ctx.lineTo(xRight + jetLen, midY + rOut * 1.15); ctx.lineTo(xRight, midY + rOut); ctx.closePath(); ctx.fill();
+    markPart(s, 'incomingJet', { x: nozzleX, y: midY - jetH / 2, w: Math.max(10, xImpact - nozzleX), h: jetH });
+  }
+  const strutLeft = xImpact + (s.jetAngle > 95 ? 16 : 6);
+  markPart(s, 'strut', { x: strutLeft, y: midY - 7, w: Math.max(12, wallX - strutLeft), h: 14 }, { x: strutLeft, y: midY - 6, w: Math.max(12, wallX - strutLeft), h: 12 });
+  markPart(s, 'wall', { x: wallX, y: midY - 56, w: 18, h: 112 });
+
+  // Dinding penahan (hatched rigid wall) & batang penyangga.
+  ctx.save();
+  ctx.fillStyle = '#1b1b20';
+  ctx.strokeStyle = 'rgba(237,237,237,0.32)';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(strutLeft, midY - 6, Math.max(0, wallX - strutLeft), 12);
+  ctx.strokeRect(strutLeft, midY - 6, Math.max(0, wallX - strutLeft), 12);
+
+  ctx.fillStyle = '#1d1d22';
+  ctx.fillRect(wallX, midY - 56, 14, 112);
+  ctx.beginPath();
+  ctx.moveTo(wallX, midY - 56);
+  ctx.lineTo(wallX, midY + 56);
+  ctx.strokeStyle = 'rgba(237,237,237,0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(237,237,237,0.18)';
+  ctx.lineWidth = 1;
+  for (let hy = midY - 50; hy <= midY + 50; hy += 12) {
+    ctx.beginPath();
+    ctx.moveTo(wallX, hy);
+    ctx.lineTo(wallX + 12, hy + 8);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Sorotan CV halus saat fokus/hover CV.
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56,189,248,0.1)';
+    ctx.fillRect(csX, csY, csW, csH);
   }
 
-  ctx.strokeStyle = 'rgba(237,237,237,0.55)'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(xLeft - pipeExt, midY - rIn); ctx.lineTo(xLeft, midY - rIn); ctx.lineTo(xRight, midY - rOut);
-  ctx.moveTo(xLeft - pipeExt, midY + rIn); ctx.lineTo(xLeft, midY + rIn); ctx.lineTo(xRight, midY + rOut);
-  ctx.stroke();
+  // Semburan fluida masuk (datar dari nosel ke pelat) & dua cabang keluar (±θ).
+  const drawBranch = (branch, partId) => {
+    const gy = gapFor(branch);
+    const sx = s.jetAngle > 95 ? xImpact - 2 : xImpact + 2;
+    const sy = midY + gy;
+    const ex = Math.max(12, Math.min(viewW - 12, sx + cosT * streamLen));
+    const ey = Math.max(14, Math.min(viewH - 14, sy + branch * sinT * streamLen));
+    const nx = -branch * sinT;
+    const ny = cosT;
+    const half = splitH * 0.5;
 
-  ctx.fillStyle = '#2c2c32'; ctx.fillRect(xLeft - 4, midY - rIn - 8, 8, (rIn + 8) * 2);
-  ctx.strokeStyle = 'rgba(237,237,237,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(xLeft - 4, midY - rIn - 8, 8, (rIn + 8) * 2);
+    ctx.save();
+    ctx.beginPath();
+    if (s.jetAngle > 95) {
+      // Mangkuk melengkung: aliran memutar keluar dari tengah menuju sudut ±θ.
+      ctx.moveTo(xImpact + 4, midY + branch * 1);
+      ctx.quadraticCurveTo(xImpact + 8, midY + gy, sx, sy);
+    } else {
+      ctx.moveTo(xImpact - 4, midY + branch * 2);
+      ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = fl.tint;
+    ctx.lineWidth = splitH;
+    ctx.lineCap = 'round';
+    ctx.stroke();
 
+    const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+    grad.addColorStop(0, 'rgba(217, 155, 38, 0.34)');
+    grad.addColorStop(1, 'rgba(217, 155, 38, 0.05)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sx + nx * half, sy + ny * half);
+    ctx.lineTo(ex + nx * half * 1.15, ey + ny * half * 1.15);
+    ctx.lineTo(ex - nx * half * 1.15, ey - ny * half * 1.15);
+    ctx.lineTo(sx - nx * half, sy - ny * half);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(237,237,237,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx + nx * half, sy + ny * half);
+    ctx.lineTo(ex + nx * half * 1.15, ey + ny * half * 1.15);
+    ctx.moveTo(sx - nx * half, sy - ny * half);
+    ctx.lineTo(ex - nx * half * 1.15, ey - ny * half * 1.15);
+    ctx.stroke();
+    ctx.restore();
+
+    const bx = Math.min(sx, ex) - 8;
+    const by = Math.min(sy, ey) - 8;
+    const bw = Math.abs(ex - sx) + 16;
+    const bh = Math.abs(ey - sy) + 16;
+    markPart(s, partId, { x: bx, y: by, w: bw, h: bh });
+    return { sx, sy, ex, ey };
+  };
+
+  let upperEnd = null;
+  let lowerEnd = null;
+  if (s.mIn > 0.05) {
+    // Jet masuk
+    ctx.fillStyle = fl.tint;
+    ctx.fillRect(nozzleX, midY - jetH / 2, Math.max(0, xImpact - nozzleX), jetH);
+    ctx.strokeStyle = 'rgba(237,237,237,0.45)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(nozzleX, midY - jetH / 2); ctx.lineTo(xImpact, midY - jetH / 2);
+    ctx.moveTo(nozzleX, midY + jetH / 2); ctx.lineTo(xImpact, midY + jetH / 2);
+    ctx.stroke();
+
+    upperEnd = drawBranch(-1, 'upperStream');
+    lowerEnd = drawBranch(1, 'lowerStream');
+  }
+
+  // Partikel aliran masuk -> belok halus mengikuti sudut ±θ.
   if (s.showParticles && s.mIn > 0.05) {
-    const totalSpan = pipeExt + nozW + Math.min(130, jetLen);
     for (const p of parts) {
-      const px = (xLeft - pipeExt) + p.t * totalSpan;
-      let halfH = rIn;
-      if (px > xLeft && px <= xRight) halfH = rIn + (rOut - rIn) * ((px - xLeft) / nozW);
-      else if (px > xRight) halfH = rOut;
-      ctx.fillStyle = px > xRight ? '#d99b26' : fl.top;
-      ctx.beginPath(); ctx.arc(px, midY + p.lane * (halfH * 1.65), p.size, 0, Math.PI * 2); ctx.fill();
+      if (p.t < 0.5) {
+        const u = p.t * 2;
+        const px = nozzleX + u * Math.max(10, xImpact - nozzleX);
+        const py = midY + p.lane * (jetH - 6);
+        ctx.fillStyle = fl.top;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const u = (p.t - 0.5) * 2;
+        const b = p.branch;
+        const gy = gapFor(b);
+        const sx = s.jetAngle > 95 ? xImpact - 2 : xImpact + 2;
+        const sy = midY + gy;
+        const ex = Math.max(12, Math.min(viewW - 12, sx + cosT * streamLen));
+        const ey = Math.max(14, Math.min(viewH - 14, sy + b * sinT * streamLen));
+        const nx = -b * sinT;
+        const ny = cosT;
+        const laneOff = p.lane * (splitH * 0.65);
+        let px; let py;
+        if (u < 0.25) {
+          const k = u / 0.25;
+          const x0 = xImpact;
+          const y0 = midY + b * 2;
+          const cx = s.jetAngle > 95 ? xImpact + 10 : xImpact + 2;
+          const cy = midY + gy * 0.85;
+          const x1 = sx + nx * laneOff;
+          const y1 = sy + ny * laneOff;
+          px = (1 - k) * (1 - k) * x0 + 2 * (1 - k) * k * cx + k * k * x1;
+          py = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * cy + k * k * y1;
+        } else {
+          const k = (u - 0.25) / 0.75;
+          px = sx + (ex - sx) * k + nx * laneOff;
+          py = sy + (ey - sy) * k + ny * laneOff;
+        }
+        ctx.fillStyle = '#d99b26';
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
+  // Gambar pelat / sudu deflektor / mangkuk Pelton yang berubah mengikuti θ.
+  ctx.save();
+  ctx.strokeStyle = '#ededed';
+  ctx.fillStyle = '#32323a';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  let plateBox = { x: xImpact - 8, y: midY - plateHalf, w: 20, h: plateHalf * 2 };
+
+  if (s.jetAngle < 15) {
+    // Bilah tipis sejajar aliran (θ ≈ 0°)
+    ctx.beginPath();
+    ctx.moveTo(xImpact - 14, midY);
+    ctx.lineTo(xImpact + 20, midY - 6);
+    ctx.lineTo(xImpact + 20, midY + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    plateBox = { x: xImpact - 16, y: midY - 10, w: 38, h: 20 };
+  } else if (s.jetAngle <= 95) {
+    // Pelat V simetris -> menjadi pelat datar vertikal saat θ = 90°.
+    const dx = cosT * plateHalf * 0.78;
+    const dy = sinT * plateHalf;
+    ctx.beginPath();
+    ctx.moveTo(xImpact + dx, midY - dy);
+    ctx.lineTo(xImpact, midY);
+    ctx.lineTo(xImpact + dx, midY + dy);
+    ctx.lineTo(xImpact + dx + 9, midY + dy);
+    ctx.lineTo(xImpact + 10, midY);
+    ctx.lineTo(xImpact + dx + 9, midY - dy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    plateBox = { x: xImpact - 4, y: midY - dy - 4, w: dx + 18, h: dy * 2 + 8 };
+  } else {
+    // Mangkuk lengkung turbin Pelton (95° < θ <= 180°)
+    const cupR = Math.abs(gapFor(1)) + 8;
+    const back = 18;
+    const lipX = xImpact + cosT * (narrow ? 18 : 24);
+    ctx.beginPath();
+    ctx.moveTo(lipX, midY - cupR);
+    ctx.quadraticCurveTo(xImpact + back + 10, midY - cupR + 2, xImpact + 4, midY);
+    ctx.quadraticCurveTo(xImpact + back + 10, midY + cupR - 2, lipX, midY + cupR);
+    ctx.lineTo(lipX + 2, midY + cupR + 8);
+    ctx.quadraticCurveTo(xImpact + back + 19, midY + cupR + 4, xImpact + 19, midY);
+    ctx.quadraticCurveTo(xImpact + back + 19, midY - cupR - 4, lipX + 2, midY - cupR - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    plateBox = { x: Math.min(lipX, xImpact) - 4, y: midY - cupR - 10, w: (xImpact + back + 16) - Math.min(lipX, xImpact), h: (cupR + 10) * 2 };
+  }
+  ctx.restore();
+  markPart(s, 'plate', plateBox, plateBox, 'fg');
+
+  // Nosel penyemprot di sisi kiri.
+  ctx.save();
+  ctx.fillStyle = '#25252c';
+  ctx.strokeStyle = 'rgba(237,237,237,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(nozVis.x, midY - jetH * 0.85);
+  ctx.lineTo(nozzleX, midY - jetH * 0.56);
+  ctx.lineTo(nozzleX, midY + jetH * 0.56);
+  ctx.lineTo(nozVis.x, midY + jetH * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Busur sudut θ di sisi kanan/atas aliran.
+  if (s.showLabels && s.mIn > 0.05 && s.jetAngle > 0) {
+    const arcR = narrow ? 16 : 24;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237,237,237,0.34)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(xImpact + 4, midY);
+    ctx.lineTo(xImpact + arcR + 12, midY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#d99b26';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(xImpact + 4, midY, arcR, -theta, 0, false);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Kotak CS tetap (inersia)
   const csLabels = drawCSBox(
-    ctx, s, xLeft - 8, midY - rIn - 14, nozW + 16, (rIn + 14) * 2,
-    narrow ? 'CS · Nosel (inersia)' : 'CS · Control Surface nosel (inersia)',
+    ctx, s, csX, csY, csW, csH,
+    narrow ? 'CS · Pelat (inersia)' : 'CS · Control Surface tetap (inersia)',
     false,
-    { labelLift: narrow ? (veryShort ? 22 : 28) : 0, csAlign: narrow ? 'center' : 'left' },
+    { labelLift: narrow ? (veryShort ? 12 : 16) : 10, csAlign: 'center' },
   );
   markLabel(s, 'csLabel', csLabels.csLabel);
 
-  if (s.mIn > 0.05) {
-    const inArrowStart = Math.max(8, xLeft - pipeExt + 12);
-    drawArrow(ctx, inArrowStart, midY, Math.min(xLeft - 10, inArrowStart + 28 + Math.min(48, s.vIn * 4.5)), midY, '#4cc38a', 2.2);
-    drawArrow(ctx, xRight + 14, midY, Math.min(viewW - 10, xRight + 48 + Math.min(82, s.vOut * 4.0)), midY, '#e5484d', 2.4);
-    mathTagWithInspect(ctx, s, 'pInTag', narrow ? 10 : xLeft - pipeExt / 2, midY - rIn - 26, 'P', 'in', true, ` = ${fmt1(s.mIn * s.vIn)} N`, '#4cc38a', narrow ? 'left' : 'center');
-    mathTagWithInspect(ctx, s, 'vInTag', narrow ? 10 : xLeft - pipeExt / 2, midY + rIn + 22, 'v', 'in', false, ` = ${fmt1(s.vIn)} m/s`, '#a1a1a6', narrow ? 'left' : 'center');
-    mathTagWithInspect(ctx, s, 'pOutTag', narrow ? viewW - 10 : Math.min(viewW - 60, xRight + 74), midY - rOut - 28, 'P', 'out', true, ` = ${fmt1(s.mIn * s.vOut)} N`, '#e5484d', narrow ? 'right' : 'center');
-    mathTagWithInspect(ctx, s, 'vOutTag', narrow ? viewW - 10 : Math.min(viewW - 60, xRight + 74), midY + rOut + 28, 'v', 'out', false, ` = ${fmt1(s.vOut)} m/s`, '#a1a1a6', narrow ? 'right' : 'center');
+  // Vektor dan tag besaran
+  const pIn = s.mIn * s.vJet;
+  const pOut = s.mIn * s.vJet * cosT;
+  const fPlate = s.mIn * s.vJet * (1 - cosT);
+  const eqMass = fPlate / 9.81;
 
-    const fReak = s.mIn * (s.vOut - s.vIn);
-    if (Math.abs(fReak) > 0.5) {
-      const dir = fReak > 0 ? -1 : 1;
-      const fLen = 30 + Math.min(compactForce ? 58 : 72, Math.abs(fReak) * 0.45);
-      const fy = compactForce ? (midY + rIn + mountH + 2) : (midY + rIn + 22);
-      const fEnd = Math.max(12, Math.min(viewW - 12, mountX + dir * fLen));
-      drawArrow(ctx, mountX, fy, fEnd, fy, '#d99b26', 2.5);
+  if (s.mIn > 0.05) {
+    // Panah kecepatan/momentum masuk
+    const inArrowLen = Math.min(Math.max(22, xImpact - nozzleX - 24), 30 + (s.vJet / 20) * 38);
+    drawArrow(ctx, nozzleX + 10, midY, nozzleX + 10 + inArrowLen, midY, '#4cc38a', 2.2);
+
+    // Panah komponen momentum keluar arah-x (muncul bila |cos θ| signifikan)
+    if (Math.abs(cosT) > 0.08 && upperEnd) {
+      const pOutDir = cosT > 0 ? 1 : -1;
+      const pOutLen = 18 + Math.min(44, Math.abs(cosT) * (s.vJet / 20) * 44);
+      const ax = narrow ? viewW - 76 : xImpact + csW * 0.5 + 18;
+      const ay = csY + 18;
+      if (!narrow) drawArrow(ctx, ax, ay, ax + pOutDir * pOutLen, ay, '#e5484d', 2);
+    }
+
+    // Panah gaya dorong F_pelat mendorong pelat ke kanan (menekan penyangga)
+    if (fPlate > 0.5) {
+      const fLen = Math.min(Math.max(24, wallX - strutLeft - 10), 28 + Math.min(72, fPlate * 0.45));
+      const fStart = strutLeft + 4;
+      const fy = midY + 24;
+      drawArrow(ctx, fStart, fy, Math.min(wallX - 4, fStart + fLen), fy, '#d99b26', 2.6);
+      const fLabel = narrow ? ` = ${fmt1(fPlate)} N` : ` = ${fmt1(fPlate)} N (≈ ${fmt1(eqMass)} kg)`;
       mathTagWithInspect(
-        ctx, s, 'fReaksiTag',
-        compactForce ? mountX : mountX + dir * (fLen + 8),
-        compactForce ? Math.min(viewH - 18, fy + 24) : fy,
-        'F', 'reaksi', false, ` = ${fmt1(Math.abs(fReak))} N`, '#d99b26',
-        compactForce ? 'center' : (dir < 0 ? 'right' : 'left'),
+        ctx, s, 'fPlateTag',
+        narrow ? Math.min(viewW - 10, wallX - 2) : (fStart + wallX) * 0.5 + 10,
+        narrow ? midY + 50 : midY + 48,
+        'F', 'pelat', false, fLabel, '#d99b26',
+        narrow ? 'right' : 'center',
       );
+    }
+
+    const leftTagX = narrow ? 8 : (nozzleX + csX) * 0.5;
+    const leftAlign = narrow ? 'left' : 'center';
+    mathTagWithInspect(ctx, s, 'pInTag', leftTagX, midY - jetH / 2 - 26, 'P', 'in,x', true, ` = ${fmt1(pIn)} N`, '#4cc38a', leftAlign);
+    mathTagWithInspect(ctx, s, 'vJetTag', leftTagX, midY + jetH / 2 + 24, 'v', '', false, ` = ${fmt1(s.vJet)} m/s`, '#a1a1a6', leftAlign);
+
+    const pOutSign = Math.abs(pOut) < 0.05 ? '' : (pOut > 0 ? '+' : '−');
+    mathTagWithInspect(
+      ctx, s, 'pOutTag',
+      narrow ? viewW - 8 : Math.min(viewW - 76, csX + csW + 86),
+      narrow ? midY - 36 : (s.jetAngle < 30 ? midY - 64 : midY - 46),
+      'P', 'out,x', true, ` = ${pOutSign}${fmt1(Math.abs(pOut))} N`, '#e5484d',
+      narrow ? 'right' : 'center',
+    );
+
+    tagWithInspect(
+      ctx, s, 'thetaTag',
+      narrow ? xImpact : xImpact + (s.jetAngle > 100 ? -46 : 44),
+      narrow ? csY + csH + 18 : midY - (s.jetAngle > 100 ? 18 : 22),
+      `θ = ${s.jetAngle}°`, '#d99b26',
+      narrow ? 'center' : (s.jetAngle > 100 ? 'right' : 'left'),
+    );
+
+    if (s.showLabels && !narrow && upperEnd && lowerEnd) {
+      const mHalf = fmt1(s.mIn / 2);
+      const isSide = s.jetAngle >= 25 && s.jetAngle <= 155;
+      const uX = isSide ? (upperEnd.ex + (cosT >= 0 ? 40 : -40)) : Math.max(40, Math.min(viewW - 44, upperEnd.ex + (cosT < -0.2 ? -22 : 24)));
+      const uY = isSide ? Math.max(20, upperEnd.ey + 4) : (s.jetAngle < 25 ? upperEnd.ey - 14 : Math.max(20, upperEnd.ey - 10));
+      const lX = isSide ? (lowerEnd.ex + (cosT >= 0 ? 40 : -40)) : Math.max(40, Math.min(viewW - 44, lowerEnd.ex + (cosT < -0.2 ? -22 : 24)));
+      const lY = isSide ? Math.min(viewH - 12, lowerEnd.ey + 4) : Math.min(viewH - 12, lowerEnd.ey + 18);
+      const uRect = drawDottedText(ctx, 'm', `/2 = ${mHalf}`, Math.max(44, Math.min(viewW - 44, uX)), uY, '#a1a1a6');
+      markLabel(s, 'splitTag', uRect, 4, 4);
+      const lRect = drawDottedText(ctx, 'm', `/2 = ${mHalf}`, Math.max(44, Math.min(viewW - 44, lX)), lY, '#a1a1a6');
+      markLabel(s, 'splitTag', lRect, 4, 4);
     }
   }
 
   if (s.showLabels) {
-    ctx.font = '500 12px "IBM Plex Mono", monospace'; ctx.fillStyle = '#ededed'; ctx.textAlign = 'center';
-    const cvText = 'CV · Nosel';
-    ctx.fillText(cvText, xLeft + nozW * 0.44, midY - 6);
-    markTextLabel(s, 'cvLabel', ctx, cvText, xLeft + nozW * 0.44, midY - 6, 12);
-    const massRect = drawDottedText(ctx, 'm', ` = ${fmt1(s.mIn)} kg/s`, xLeft + nozW * 0.44, midY + 12, '#a1a1a6');
-    markLabel(s, 'massTag', massRect, 5, 5);
+    ctx.font = '500 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#ededed';
+    const cvText = narrow ? 'CV' : 'CV · Tumbuk';
+    const cvX = narrow ? csX + 18 : (s.jetAngle >= 70 && s.jetAngle <= 115 ? csX + 42 : csX + csW * 0.5);
+    const cvY = narrow ? csY + 18 : csY + 22;
+    ctx.textAlign = 'center';
+    ctx.fillText(cvText, cvX, cvY);
+    markTextLabel(s, 'cvLabel', ctx, cvText, cvX, cvY, 11);
     ctx.textAlign = 'left';
+  }
+}
+
+export function drawRocketScene(ctx, s, parts, viewW, viewH) {
+  const narrow = viewW < 520;
+  const veryNarrow = viewW < 360;
+  const veryShort = viewH < 285;
+  const cx = viewW * 0.5;
+  const isGround = s.rocketFrame === 'ground';
+
+  const rocketMass = Number.isFinite(s.rocketMass) ? s.rocketMass : s.rocketM0;
+  const propRemain = Math.max(0, rocketMass - s.rocketMDry);
+  const propMax = Math.max(1e-6, s.rocketM0 - s.rocketMDry);
+  const propFrac = Math.max(0, Math.min(1, propRemain / propMax));
+  const mDotEff = (!s.rocketBurnout && s.rocketMdot > 0.05) ? s.rocketMdot : 0;
+  const fThrust = mDotEff * s.rocketVe;
+  const accel = rocketMass > 0 ? fThrust / rocketMass : 0;
+  const vGasGround = s.rocketVel - s.rocketVe;
+
+  const bodyW = narrow ? 38 : 50;
+  const noseH = narrow ? (veryShort ? 24 : 28) : 38;
+  const bodyH = narrow ? (veryShort ? 74 : 88) : 128;
+  const nozzleH = narrow ? 15 : 22;
+  const maxShift = veryShort ? 8 : narrow ? 12 : 20;
+  const velShift = isGround ? Math.min(maxShift, (s.rocketVel / 70) * maxShift) : 0;
+  const baseNoseY = (veryShort ? 42 : narrow ? 50 : 66) - velShift * 0.55;
+  const noseY = Math.max(veryShort ? 34 : 40, baseNoseY);
+  const bodyTop = noseY + noseH;
+  const bodyBot = bodyTop + bodyH;
+  const nozzleBot = bodyBot + nozzleH;
+  const plumeLen = Math.max(36, Math.min(viewH - nozzleBot - 16, veryShort ? 60 : narrow ? 72 : 98));
+
+  const csPadX = narrow ? 20 : 28;
+  const csX = cx - bodyW / 2 - csPadX;
+  const csW = bodyW + csPadX * 2;
+  const csY = noseY - (veryShort ? 6 : 8);
+  const csH = nozzleBot - csY + 4;
+  const csBot = csY + csH;
+
+  // Garis acuan ketinggian (bergerak turun seiring naiknya roket) untuk memvisualkan gerak terhadap tanah.
+  if (isGround) {
+    const spacing = narrow ? 44 : 52;
+    const offset = ((s.rocketScroll % spacing) + spacing) % spacing;
+    const rulerX = narrow ? 6 : 16;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.08)';
+    ctx.setLineDash([4, 6]);
+    ctx.lineWidth = 1;
+    for (let y = offset; y < viewH; y += spacing) {
+      if (y < 28) continue;
+      ctx.beginPath();
+      ctx.moveTo(rulerX, y);
+      ctx.lineTo(viewW - (narrow ? 6 : 16), y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Garis landasan saat masih dekat tanah (altitude rendah).
+    const padY = nozzleBot + 10 + s.rocketAlt * 1.4;
+    if (padY < viewH - 4) {
+      ctx.strokeStyle = 'rgba(237, 237, 237, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.max(12, cx - 90), padY);
+      ctx.lineTo(Math.min(viewW - 12, cx + 90), padY);
+      ctx.stroke();
+      if (s.showLabels) {
+        ctx.font = '400 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#85858b';
+        ctx.textAlign = 'left';
+        const padLabelX = narrow ? Math.max(8, cx - 108) : Math.max(24, cx - 165);
+        ctx.fillText('tanah (h = 0)', padLabelX, Math.min(viewH - 4, padY - 5));
+      }
+    }
+    ctx.restore();
+    // Skala vertikal tipis di tepi kiri.
+    if (!narrow) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(237, 237, 237, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(14, 38);
+      ctx.lineTo(14, viewH - 18);
+      ctx.stroke();
+      ctx.font = '400 10px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#85858b';
+      ctx.textAlign = 'left';
+      const baseAlt = Math.max(0, Math.round(s.rocketAlt));
+      ctx.fillText(`h ≈ ${baseAlt} m`, 20, viewH - 18);
+      ctx.restore();
+      markPart(s, 'groundRuler', { x: 8, y: 38, w: 72, h: viewH - 56 }, { x: 10, y: 38, w: 12, h: viewH - 56 });
+    }
+  }
+
+  // Sorotan CV halus saat fokus atau hover CV.
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.11)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  // Semburan gas & partikel buang (berhenti saat propelan habis atau ṁ = 0).
+  const nozzleTopW = bodyW * 0.44;
+  const nozzleBotW = bodyW * 0.72;
+  if (mDotEff > 0.05 && !s.rocketBurnout) {
+    const plumeSpread = nozzleBotW * 0.72;
+    const plumeGrad = ctx.createLinearGradient(cx, nozzleBot, cx, nozzleBot + plumeLen);
+    plumeGrad.addColorStop(0, 'rgba(217, 155, 38, 0.38)');
+    plumeGrad.addColorStop(0.55, 'rgba(229, 72, 77, 0.18)');
+    plumeGrad.addColorStop(1, 'rgba(229, 72, 77, 0.02)');
+    ctx.save();
+    ctx.fillStyle = plumeGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - nozzleBotW * 0.45, nozzleBot);
+    ctx.lineTo(cx + nozzleBotW * 0.45, nozzleBot);
+    ctx.lineTo(cx + plumeSpread, nozzleBot + plumeLen);
+    ctx.lineTo(cx - plumeSpread, nozzleBot + plumeLen);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    markPart(
+      s, 'plume',
+      { x: cx - plumeSpread, y: nozzleBot, w: plumeSpread * 2, h: plumeLen },
+      { x: cx - plumeSpread * 0.9, y: nozzleBot, w: plumeSpread * 1.8, h: plumeLen },
+    );
+
+    if (s.showParticles) {
+      const groundRising = isGround && vGasGround > 0.5;
+      const groundStill = isGround && Math.abs(vGasGround) <= 0.5;
+      const pColor = groundRising ? '#d99b26' : groundStill ? '#a1a1a6' : '#e5484d';
+      const streakLen = isGround
+        ? Math.min(12, Math.abs(vGasGround) * 0.22)
+        : Math.min(10, 3 + (s.rocketVe / 80) * 7);
+
+      ctx.save();
+      for (const p of parts) {
+        const u = p.t;
+        const py = nozzleBot + 4 + u * (plumeLen - 8);
+        const halfW = (nozzleBotW * 0.36) + u * (plumeSpread * 0.6);
+        const px = cx + p.lane * halfW * 1.3;
+        const alpha = Math.max(0.18, 1 - u * 0.8);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pColor;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+        if (isGround) {
+          ctx.strokeStyle = pColor;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          if (groundStill) {
+            ctx.moveTo(px - 4, py);
+            ctx.lineTo(px + 4, py);
+          } else {
+            const dir = groundRising ? -1 : 1;
+            ctx.moveTo(px, py);
+            ctx.lineTo(px, py + dir * Math.max(3, streakLen));
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Badan roket, sirip, kerucut hidung, tangki propelan, dan nosel.
+  const finW = narrow ? 10 : 14;
+  const finH = narrow ? 20 : 28;
+  ctx.save();
+  // Sirip kiri & kanan
+  ctx.fillStyle = '#25252c';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - bodyW / 2, bodyBot - finH);
+  ctx.lineTo(cx - bodyW / 2 - finW, bodyBot + 2);
+  ctx.lineTo(cx - bodyW / 2, bodyBot - 2);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx + bodyW / 2, bodyBot - finH);
+  ctx.lineTo(cx + bodyW / 2 + finW, bodyBot + 2);
+  ctx.lineTo(cx + bodyW / 2, bodyBot - 2);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Kerucut hidung
+  ctx.fillStyle = '#2e2e36';
+  ctx.strokeStyle = '#ededed';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx, noseY);
+  ctx.quadraticCurveTo(cx + bodyW * 0.42, noseY + noseH * 0.48, cx + bodyW / 2, bodyTop);
+  ctx.lineTo(cx - bodyW / 2, bodyTop);
+  ctx.quadraticCurveTo(cx - bodyW * 0.42, noseY + noseH * 0.48, cx, noseY);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Silinder badan roket
+  ctx.fillStyle = '#1b1b20';
+  ctx.fillRect(cx - bodyW / 2, bodyTop, bodyW, bodyH);
+  ctx.strokeStyle = '#ededed';
+  ctx.strokeRect(cx - bodyW / 2, bodyTop, bodyW, bodyH);
+
+  // Jendela tangki propelan & blok massa kering (m_dry)
+  const tankPadX = narrow ? 6 : 8;
+  const tankPadTop = narrow ? 7 : 10;
+  const tankPadBot = narrow ? 6 : 8;
+  const tankX = cx - bodyW / 2 + tankPadX;
+  const tankW = bodyW - tankPadX * 2;
+  const tankY = bodyTop + tankPadTop;
+  const tankTotalH = bodyH - tankPadTop - tankPadBot;
+  const dryRatio = Math.max(0.2, Math.min(0.42, s.rocketMDry / Math.max(s.rocketM0, 1)));
+  const dryH = Math.round(tankTotalH * dryRatio);
+  const propAreaH = Math.max(10, tankTotalH - dryH);
+  const propFillH = propAreaH * propFrac;
+  const propBottomY = tankY + propAreaH;
+
+  // Ruang propelan kosong
+  ctx.fillStyle = '#131316';
+  ctx.fillRect(tankX, tankY, tankW, propAreaH);
+  // Isi propelan aktif (hijau)
+  if (propFillH > 0.5) {
+    ctx.fillStyle = 'rgba(76, 195, 138, 0.30)';
+    ctx.fillRect(tankX, propBottomY - propFillH, tankW, propFillH);
+    ctx.strokeStyle = '#4cc38a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tankX, propBottomY - propFillH);
+    ctx.lineTo(tankX + tankW, propBottomY - propFillH);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(tankX, tankY, tankW, propAreaH);
+
+  // Blok massa kering (m_dry) dengan arsiran tipis
+  const dryY = propBottomY;
+  ctx.fillStyle = '#292930';
+  ctx.fillRect(tankX, dryY, tankW, dryH);
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.35)';
+  ctx.strokeRect(tankX, dryY, tankW, dryH);
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.14)';
+  ctx.beginPath();
+  for (let hx = tankX + 4; hx < tankX + tankW + dryH; hx += 8) {
+    ctx.moveTo(Math.max(tankX, hx - dryH), Math.min(dryY + dryH, dryY + (hx - tankX)));
+    ctx.lineTo(Math.min(tankX + tankW, hx), Math.max(dryY, dryY + (hx - tankX - tankW)));
+  }
+  ctx.stroke();
+
+  if (s.showLabels && !veryShort) {
+    ctx.font = '400 9px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const dw = ctx.measureText('m_dry').width + 4;
+    ctx.fillStyle = 'rgba(41, 41, 48, 0.92)';
+    ctx.fillRect(cx - dw / 2, dryY + dryH / 2 - 6, dw, 12);
+    ctx.fillStyle = '#a1a1a6';
+    ctx.fillText('m_dry', cx, dryY + dryH / 2);
+  }
+
+  // Nosel lonceng
+  ctx.fillStyle = '#2b2b33';
+  ctx.strokeStyle = '#ededed';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - nozzleTopW / 2, bodyBot);
+  ctx.lineTo(cx + nozzleTopW / 2, bodyBot);
+  ctx.lineTo(cx + nozzleBotW / 2, nozzleBot);
+  ctx.lineTo(cx - nozzleBotW / 2, nozzleBot);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  markPart(s, 'noseCone', { x: cx - bodyW / 2, y: noseY, w: bodyW, h: noseH }, { x: cx - bodyW / 2, y: noseY, w: bodyW, h: noseH }, 'fg');
+  markPart(s, 'propellantTank', { x: tankX, y: tankY, w: tankW, h: propAreaH }, { x: tankX, y: tankY, w: tankW, h: propAreaH }, 'fg');
+  markPart(s, 'dryBase', { x: tankX, y: dryY, w: tankW, h: dryH }, { x: tankX, y: dryY, w: tankW, h: dryH }, 'fg');
+  markPart(s, 'nozzleBell', { x: cx - nozzleBotW / 2, y: bodyBot, w: nozzleBotW, h: nozzleH }, { x: cx - nozzleBotW / 2, y: bodyBot, w: nozzleBotW, h: nozzleH }, 'fg');
+
+  // Garis CS berpori di bidang keluar nosel (tempat gas melintas).
+  if (s.showCS) {
+    ctx.save();
+    ctx.strokeStyle = mDotEff > 0.05 ? '#e5484d' : '#85858b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - nozzleBotW * 0.62, csBot);
+    ctx.lineTo(cx + nozzleBotW * 0.62, csBot);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Kotak CS bergerak mengelilingi roket.
+  const csLabelText = isGround
+    ? (narrow ? 'CS · Roket' : 'CS · Moving CS (diamati dari tanah)')
+    : (narrow ? 'CS bergerak' : 'CS · Moving CS (non-inersia)');
+  const csLabels = drawCSBox(ctx, s, csX, csY, csW, csH, csLabelText, false, {
+    labelLift: narrow ? 4 : 6,
+    csAlign: 'center',
+    labelPill: true,
+  });
+  markLabel(s, 'csLabel', csLabels.csLabel);
+
+  // Label CV di sudut dalam atas kanan CS.
+  if (s.showLabels) {
+    ctx.save();
+    ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+    ctx.fillStyle = s.focus === 'cs' ? 'rgba(237,237,237,0.35)' : '#ededed';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    const cvText = 'CV';
+    const cvX = csX + csW - 6;
+    const cvY = csY + 16;
+    ctx.fillText(cvText, cvX, cvY);
+    markTextLabel(s, 'cvLabel', ctx, cvText, cvX, cvY, 10.5, 'right');
+    ctx.restore();
+  }
+
+  // Tag kerangka acuan di pojok kiri atas (di luar jalur label CS).
+  const frameText = isGround
+    ? (veryNarrow ? 'Tanah' : 'Acuan tanah')
+    : (veryNarrow ? 'Roket' : 'Acuan roket');
+  tagWithInspect(ctx, s, 'frameTag', 8, 16, frameText, isGround ? '#4cc38a' : '#d99b26', 'left');
+
+  // Panah dan tag gaya dorong F_thrust (sisi kanan roket).
+  const rightArrowX = csX + csW + (narrow ? 12 : 24);
+  if (mDotEff > 0.05 && !s.rocketBurnout) {
+    const fLen = Math.min(bodyH * 0.72, 24 + Math.min(68, fThrust * 0.36));
+    const fyStart = bodyBot - 10;
+    const fyEnd = Math.max(bodyTop - 16, fyStart - fLen);
+    drawArrow(ctx, rightArrowX, fyStart, rightArrowX, fyEnd, '#d99b26', 2.4);
+    mathTagWithInspect(
+      ctx, s, 'fThrustTag',
+      rightArrowX + (narrow ? 6 : 12),
+      (fyStart + fyEnd) * 0.5,
+      'F', veryNarrow ? '' : 'thrust', false,
+      veryNarrow ? ` = ${fmt1(fThrust)}` : ` = ${fmt1(fThrust)} N`,
+      '#d99b26', 'left',
+    );
+  } else {
+    mathTagWithInspect(
+      ctx, s, 'fThrustTag',
+      rightArrowX + (narrow ? 4 : 12),
+      bodyTop + bodyH * 0.38,
+      'F', veryNarrow ? '' : 'thrust', false,
+      veryNarrow ? ' = 0' : ' = 0,0 N',
+      '#85858b', 'left',
+    );
+  }
+
+  // Tag percepatan sesaat a = F / m(t) di sisi kanan bawah.
+  tagWithInspect(
+    ctx, s, 'accelTag',
+    rightArrowX + (narrow ? 4 : 12),
+    bodyBot - (narrow ? 6 : 14),
+    veryNarrow ? `a = ${fmt1(accel)}` : `a = ${fmt1(accel)} m/s²`,
+    accel > 0.05 ? '#ededed' : '#85858b',
+    'left',
+  );
+
+  // Panah dan tag kecepatan roket v_roket (sisi kiri atas).
+  const leftArrowX = csX - (narrow ? 10 : 20);
+  if (s.rocketVel > 0.05) {
+    const vLen = Math.min(54, 16 + (s.rocketVel / 70) * 38);
+    const vyStart = bodyTop + 26;
+    const vyEnd = Math.max(csY + 12, vyStart - vLen);
+    drawArrow(ctx, leftArrowX, vyStart, leftArrowX, vyEnd, '#38bdf8', 2);
+  }
+  mathTagWithInspect(
+    ctx, s, 'vRocketTag',
+    leftArrowX - (narrow ? 6 : 10),
+    bodyTop + (narrow ? 12 : 16),
+    'v', veryNarrow ? '' : 'roket', false,
+    veryNarrow ? ` = ${fmt1(s.rocketVel)}` : ` = ${fmt1(s.rocketVel)} m/s`,
+    '#38bdf8', 'right',
+  );
+
+  // Tag massa sesaat m(t) (sisi kiri tengah).
+  mathTagWithInspect(
+    ctx, s, 'mTag',
+    csX - (narrow ? 6 : 14),
+    bodyTop + bodyH * (narrow ? 0.56 : 0.54),
+    'm', '(t)', false,
+    narrow ? ` = ${fmt1(rocketMass)}` : ` = ${fmt1(rocketMass)} kg`,
+    '#4cc38a', 'right',
+  );
+
+  // Tag batas massa kering (sisi kiri bawah).
+  if (!veryNarrow) {
+    tagWithInspect(
+      ctx, s, 'mDryTag',
+      csX - (narrow ? 6 : 14),
+      bodyBot - (narrow ? 4 : 12),
+      narrow ? `dry ${fmt1(s.rocketMDry)} kg` : `m_dry = ${fmt1(s.rocketMDry)} kg`,
+      '#a1a1a6', 'right',
+    );
+  }
+
+  // Tag CS berpori di bidang keluar nosel (sisi kiri bawah).
+  tagWithInspect(
+    ctx, s, 'csExitLabel',
+    cx - (narrow ? 22 : 34),
+    csBot + (veryShort ? 14 : 18),
+    narrow ? 'CS berpori' : 'CS berpori (nosel)',
+    mDotEff > 0.05 ? '#e5484d' : '#85858b',
+    'right',
+  );
+
+  // Panah & tag kecepatan gas buang di bawah nosel (kanan plume).
+  if (mDotEff > 0.05 && !s.rocketBurnout) {
+    const gasX = cx + (narrow ? 22 : 36);
+    const gasMidY = nozzleBot + plumeLen * 0.52;
+    if (!isGround) {
+      const eLen = Math.min(plumeLen * 0.72, 16 + (s.rocketVe / 80) * 32);
+      drawArrow(ctx, gasX, gasMidY - eLen * 0.5, gasX, gasMidY + eLen * 0.5, '#e5484d', 2);
+      mathTagWithInspect(
+        ctx, s, 'vGasTag',
+        gasX + (narrow ? 8 : 12), gasMidY,
+        'v', 'e', false,
+        narrow ? ` = ${fmt1(s.rocketVe)}` : ` = ${fmt1(s.rocketVe)} m/s (turun)`,
+        '#e5484d', 'left',
+      );
+    } else {
+      const isUp = vGasGround > 0.5;
+      const isZero = Math.abs(vGasGround) <= 0.5;
+      const gColor = isUp ? '#d99b26' : isZero ? '#a1a1a6' : '#e5484d';
+      const gLen = Math.min(plumeLen * 0.72, 10 + Math.abs(vGasGround) * 0.55);
+      if (isZero) {
+        ctx.save();
+        ctx.fillStyle = gColor;
+        ctx.beginPath();
+        ctx.arc(gasX, gasMidY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (isUp) {
+        drawArrow(ctx, gasX, gasMidY + gLen * 0.5, gasX, gasMidY - gLen * 0.5, gColor, 2.2);
+      } else {
+        drawArrow(ctx, gasX, gasMidY - gLen * 0.5, gasX, gasMidY + gLen * 0.5, gColor, 2.2);
+      }
+      const note = narrow ? (isUp ? ' ↑' : isZero ? '' : ' ↓') : (isUp ? ' m/s (naik)' : isZero ? ' m/s (diam)' : ' m/s (turun)');
+      mathTagWithInspect(
+        ctx, s, 'vGasTag',
+        gasX + (narrow ? 8 : 12), gasMidY,
+        'v', veryNarrow ? 'gas' : 'gas,tanah', false,
+        ` = ${fmtSigned1(vGasGround)}${note}`,
+        gColor, 'left',
+      );
+    }
+  } else {
+    tagWithInspect(
+      ctx, s, 'burnoutTag',
+      cx, Math.min(viewH - 14, csBot + (veryShort ? 36 : 42)),
+      s.rocketBurnout ? 'Propelan habis — meluncur' : 'ṁ = 0 · mesin mati',
+      s.rocketBurnout ? '#38bdf8' : '#85858b',
+      'center',
+    );
+  }
+}
+
+export function drawElbowScene(ctx, s, parts, viewW, viewH) {
+  const fl = FLUIDS[s.fluid];
+  const narrow = viewW < 520;
+  const veryNarrow = viewW < 360;
+  const veryShort = viewH < 285;
+  const el = computeElbowMomentum({
+    mIn: s.mIn,
+    elbowVIn: s.elbowVIn,
+    elbowVOut: s.elbowVOut,
+    elbowAngle: s.elbowAngle,
+  });
+  const dx = el.cosT;
+  const dy = -el.sinT; // layar +y ke bawah, fisika +y ke atas
+
+  const baseH = veryShort ? 18 : narrow ? 22 : 28;
+  const ratio = Math.max(0.68, Math.min(1.32, Math.sqrt(Math.max(0.2, s.elbowVIn) / Math.max(0.2, s.elbowVOut))));
+  const inH = Math.max(14, Math.min(36, baseH));
+  const outH = Math.max(13, Math.min(34, baseH * ratio));
+
+  const xBend = s.elbowAngle === 45
+    ? viewW * (narrow ? 0.38 : 0.43)
+    : s.elbowAngle === 135
+      ? viewW * (narrow ? 0.62 : 0.56)
+      : viewW * 0.50;
+  const yBend = viewH * (veryShort ? 0.66 : narrow ? 0.65 : 0.64);
+  const inLen = Math.max(narrow ? 64 : 110, Math.min(narrow ? 115 : 195, xBend - (narrow ? 28 : 88)));
+  const outLen = Math.max(narrow ? 64 : 96, Math.min(veryShort ? 72 : narrow ? 88 : 136, (yBend - 44) / Math.max(0.5, el.sinT)));
+  const bendR = Math.min(narrow ? 26 : 38, inLen * 0.36, outLen * 0.36);
+
+  const xInStart = xBend - inLen;
+  const pBendIn = { x: xBend - bendR, y: yBend };
+  const pBendOut = { x: xBend + dx * bendR, y: yBend + dy * bendR };
+  const pOutEnd = { x: xBend + dx * outLen, y: yBend + dy * outLen };
+
+  // Bangun sampel garis tengah & setengah-lebar untuk pipa elbow halus (dukungan diameter berubah).
+  const N = 22;
+  const samples = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    let px; let py; let tx; let ty; let hw;
+    if (u < 0.36) {
+      const k = u / 0.36;
+      px = xInStart + (pBendIn.x - xInStart) * k;
+      py = yBend;
+      tx = 1; ty = 0;
+      hw = inH * 0.5;
+    } else if (u < 0.64) {
+      const k = (u - 0.36) / 0.28;
+      const omt = 1 - k;
+      px = omt * omt * pBendIn.x + 2 * omt * k * xBend + k * k * pBendOut.x;
+      py = omt * omt * pBendIn.y + 2 * omt * k * yBend + k * k * pBendOut.y;
+      const dtx = 2 * omt * (xBend - pBendIn.x) + 2 * k * (pBendOut.x - xBend);
+      const dty = 2 * omt * (yBend - pBendIn.y) + 2 * k * (pBendOut.y - yBend);
+      const dL = Math.hypot(dtx, dty) || 1;
+      tx = dtx / dL; ty = dty / dL;
+      hw = (inH + (outH - inH) * k) * 0.5;
+    } else {
+      const k = (u - 0.64) / 0.36;
+      px = pBendOut.x + (pOutEnd.x - pBendOut.x) * k;
+      py = pBendOut.y + (pOutEnd.y - pBendOut.y) * k;
+      tx = dx; ty = dy;
+      hw = outH * 0.5;
+    }
+    const nx = -ty;
+    const ny = tx;
+    samples.push({ px, py, tx, ty, nx, ny, hw });
+  }
+
+  const sampleAt = (t) => {
+    const clamped = Math.max(0, Math.min(1, t));
+    const idxF = clamped * N;
+    const i0 = Math.min(N - 1, Math.floor(idxF));
+    const f = idxF - i0;
+    const a = samples[i0];
+    const b = samples[i0 + 1];
+    return {
+      px: a.px + (b.px - a.px) * f,
+      py: a.py + (b.py - a.py) * f,
+      nx: a.nx + (b.nx - a.nx) * f,
+      ny: a.ny + (b.ny - a.ny) * f,
+      hw: a.hw + (b.hw - a.hw) * f,
+    };
+  };
+
+  // Hitung kotak CS yang membungkus area belokan.
+  const cutInX = xInStart + (narrow ? 14 : 26);
+  const cutOutFrac = narrow ? 0.78 : 0.76;
+  const pCutOut = { x: xBend + dx * (outLen * cutOutFrac), y: yBend + dy * (outLen * cutOutFrac) };
+  const csPad = narrow ? 16 : 22;
+  const csX = Math.max(8, Math.min(cutInX, pCutOut.x, xBend) - csPad);
+  const csRight = Math.min(viewW - 8, Math.max(cutInX, pCutOut.x, xBend) + csPad);
+  const csY = Math.max(24, Math.min(pCutOut.y, yBend) - csPad);
+  const csBot = Math.min(viewH - 22, Math.max(pCutOut.y, yBend) + inH * 0.5 + (narrow ? 14 : 18));
+  const csW = Math.max(60, csRight - csX);
+  const csH = Math.max(60, csBot - csY);
+
+  // Sorotan CV halus
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  // Tumpuan/angkur di sisi bawah-belakang belokan
+  const supW = narrow ? 38 : 54;
+  const supH = 12;
+  const supX = xBend - supW * 0.5;
+  const supY = yBend + inH * 0.5 + 4;
+  ctx.save();
+  ctx.fillStyle = '#1c1c21';
+  ctx.strokeStyle = 'rgba(237,237,237,0.36)';
+  ctx.lineWidth = 1.4;
+  ctx.fillRect(supX, supY, supW, supH);
+  ctx.strokeRect(supX, supY, supW, supH);
+  ctx.strokeStyle = 'rgba(237,237,237,0.18)';
+  ctx.lineWidth = 1;
+  for (let hx = supX + 4; hx < supX + supW; hx += 8) {
+    ctx.beginPath();
+    ctx.moveTo(hx, supY + supH);
+    ctx.lineTo(hx - 6, supY + supH + 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+  markPart(s, 'supportBracket', { x: supX - 2, y: supY - 2, w: supW + 4, h: supH + 8 });
+
+  // Gambar poligon pipa elbow (dinding + isi fluida)
+  const buildPath = (expand = 0) => {
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const p = samples[i];
+      const rx = p.px + p.nx * (p.hw + expand);
+      const ry = p.py + p.ny * (p.hw + expand);
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    for (let i = N; i >= 0; i--) {
+      const p = samples[i];
+      const rx = p.px - p.nx * (p.hw + expand);
+      const ry = p.py - p.ny * (p.hw + expand);
+      ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  buildPath(2);
+  ctx.fillStyle = '#16161a';
+  ctx.fill();
+  buildPath(-1);
+  ctx.fillStyle = s.mIn > 0.05 ? fl.tint : 'rgba(161,161,166,0.1)';
+  ctx.fill();
+  // Dinding luar pipa
+  ctx.strokeStyle = 'rgba(237,237,237,0.52)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const p = samples[i];
+    if (i === 0) ctx.moveTo(p.px + p.nx * p.hw, p.py + p.ny * p.hw);
+    else ctx.lineTo(p.px + p.nx * p.hw, p.py + p.ny * p.hw);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const p = samples[i];
+    if (i === 0) ctx.moveTo(p.px - p.nx * p.hw, p.py - p.ny * p.hw);
+    else ctx.lineTo(p.px - p.nx * p.hw, p.py - p.ny * p.hw);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  markPart(s, 'elbowWall', { x: xBend - bendR - 14, y: yBend - bendR - 14, w: (bendR + 14) * 2, h: (bendR + 14) * 2 });
+
+  // Partikel aliran mengikuti kelengkungan elbow
+  if (s.showParticles && s.mIn > 0.05) {
+    for (const p of parts) {
+      const sp = sampleAt(p.t);
+      const px = sp.px + sp.nx * (p.lane * sp.hw * 0.85);
+      const py = sp.py + sp.ny * (p.lane * sp.hw * 0.85);
+      ctx.fillStyle = p.t < 0.5 ? '#4cc38a' : fl.top;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Garis flensa / potongan CS berpori
+  const outNx = -dy;
+  const outNy = dx;
+  if (s.showCS) {
+    ctx.save();
+    ctx.strokeStyle = '#4cc38a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cutInX, yBend - inH * 0.5 - 2);
+    ctx.lineTo(cutInX, yBend + inH * 0.5 + 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#e5484d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pCutOut.x - outNx * (outH * 0.5 + 2), pCutOut.y - outNy * (outH * 0.5 + 2));
+    ctx.lineTo(pCutOut.x + outNx * (outH * 0.5 + 2), pCutOut.y + outNy * (outH * 0.5 + 2));
+    ctx.stroke();
+    ctx.restore();
+  }
+  markPart(s, 'inletFlange', { x: cutInX - 8, y: yBend - inH * 0.65, w: 16, h: inH * 1.3 });
+  markPart(s, 'outletFlange', { x: pCutOut.x - 14, y: pCutOut.y - 14, w: 28, h: 28 });
+
+  // Kotak CS membungkus belokan pipa (label dijauhkan dari panah & tag P_out)
+  const csLabels = drawCSBox(
+    ctx, s, csX, csY, csW, csH,
+    narrow ? 'CS · Elbow' : 'CS · Belokan pipa (inersia)',
+    false,
+    {
+      labelLift: narrow ? 8 : 10,
+      csAlign: s.elbowAngle === 135 ? 'right' : 'left',
+      labelPill: true,
+    },
+  );
+  markLabel(s, 'csLabel', csLabels.csLabel);
+
+  // Label CV
+  if (s.showLabels) {
+    ctx.save();
+    ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#ededed';
+    ctx.textAlign = s.elbowAngle === 135 ? 'right' : 'left';
+    const cvX = s.elbowAngle === 135 ? csX + csW - 8 : csX + 8;
+    const cvY = csY + 16;
+    ctx.fillText('CV', cvX, cvY);
+    markTextLabel(s, 'cvLabel', ctx, 'CV', cvX, cvY, 10.5, s.elbowAngle === 135 ? 'right' : 'left');
+    ctx.restore();
+  }
+
+  // Busur sudut belok θ dari sumbu horizontal +x
+  if (s.showLabels) {
+    const arcR = narrow ? 20 : 28;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237,237,237,0.34)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(xBend, yBend);
+    ctx.lineTo(xBend + arcR + 18, yBend);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#d99b26';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(xBend, yBend, arcR, -(s.elbowAngle * Math.PI) / 180, 0, false);
+    ctx.stroke();
+    ctx.restore();
+    tagWithInspect(
+      ctx, s, 'thetaTag',
+      xBend + (s.elbowAngle === 135 ? 24 : 30),
+      yBend - (s.elbowAngle === 45 ? 10 : 18),
+      `θ = ${s.elbowAngle}°`, '#d99b26', 'left',
+    );
+  }
+
+  // Panah & tag momentum masuk (P_in) — diletakkan di bawah pipa masuk agar bebas dari panah F
+  if (s.mIn > 0.05) {
+    const pInLen = Math.min(inLen * 0.52, 24 + (s.elbowVIn / 20) * 34);
+    drawArrow(ctx, xInStart + 6, yBend - inH * 0.5 - 12, xInStart + 6 + pInLen, yBend - inH * 0.5 - 12, '#4cc38a', 2.2);
+    mathTagWithInspect(
+      ctx, s, 'pInTag',
+      narrow ? 8 : Math.max(10, xInStart),
+      Math.min(viewH - 14, Math.max(csBot + 16, yBend + inH * 0.5 + 22)),
+      'P', 'in', true,
+      narrow ? ` = ${fmt1(el.pInX)}` : ` = ${fmt1(el.pInX)} N`,
+      '#4cc38a', 'left',
+    );
+
+    // Panah & tag momentum keluar (P_out) — digeser keluar dari ujung pipa agar bebas dari label CS
+    const pOutLen = Math.min(60, 22 + (s.elbowVOut / 20) * 34);
+    const pox0 = pOutEnd.x - dx * 6;
+    const poy0 = pOutEnd.y - dy * 6;
+    const pox1 = Math.max(10, Math.min(viewW - 10, pox0 + dx * pOutLen * 0.55));
+    const poy1 = Math.max(14, Math.min(viewH - 14, poy0 + dy * pOutLen * 0.55));
+    drawArrow(ctx, pox0, poy0, pox1, poy1, '#e5484d', 2.2);
+    const pOutMag = Math.hypot(el.pOutX, el.pOutY);
+    const pOutTagX = s.elbowAngle === 135
+      ? Math.max(8, pOutEnd.x - (narrow ? 12 : 22))
+      : Math.min(viewW - 8, pOutEnd.x + (narrow ? 12 : 22));
+    const pOutAlign = s.elbowAngle === 135 ? 'right' : 'left';
+    mathTagWithInspect(
+      ctx, s, 'pOutTag',
+      pOutTagX,
+      Math.max(30, pOutEnd.y + (narrow ? 14 : 18)),
+      'P', 'out', true,
+      narrow ? ` = ${fmt1(pOutMag)}` : ` = ${fmt1(pOutMag)} N`,
+      '#e5484d', pOutAlign,
+    );
+
+    // Vektor gaya reaksi tumpuan F = ṁ(v_out − v_in) (amber solid) dan gaya pada dinding −F (putus-putus merah-amber)
+    if (el.fMag > 0.5) {
+      const fLen = Math.min(narrow ? 44 : 72, 24 + el.fMag * 0.42);
+      const ufx = el.fx / el.fMag;
+      const ufy = -el.fy / el.fMag; // layar +y ke bawah
+      const fx1 = Math.max(12, Math.min(viewW - 12, xBend + ufx * fLen));
+      const fy1 = Math.max(24, Math.min(viewH - 22, yBend + ufy * fLen));
+      drawArrow(ctx, xBend, yBend, fx1, fy1, '#d99b26', 2.6);
+
+      // Aksi-reaksi gaya fluida pada dinding belokan (−F)
+      const wLen = fLen * 0.62;
+      const wx1 = Math.max(12, Math.min(viewW - 12, xBend - ufx * wLen));
+      const wy1 = Math.max(24, Math.min(viewH - 20, yBend - ufy * wLen));
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = 'rgba(229, 72, 77, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xBend, yBend);
+      ctx.lineTo(wx1, wy1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      drawArrow(ctx, xBend - ufx * (wLen - 8), yBend - ufy * (wLen - 8), wx1, wy1, 'rgba(229, 72, 77, 0.9)', 1.8);
+
+      // Tag F = ṁ(v_out − v_in) di dekat ujung panah amber (aman di sisi luar kiri/atas)
+      const fTagX = veryNarrow
+        ? Math.max(8, Math.min(viewW - 8, fx1))
+        : Math.max(10, Math.min(viewW - 10, fx1 + (ufx < 0 ? -10 : 10)));
+      const fTagAlign = ufx < 0 ? 'right' : 'left';
+      const fTagY = s.elbowAngle === 135 ? Math.max(58, yBend - 14) : Math.max(28, fy1 - 6);
+      mathTagWithInspect(
+        ctx, s, 'fForceTag',
+        fTagX, fTagY,
+        'F', '', false,
+        narrow ? ` = ${fmt1(el.fMag)}` : ` = ${fmt1(el.fMag)} N (${fmtSigned1(el.fAngleDeg)}°)`,
+        '#d99b26', fTagAlign,
+      );
+
+      // Tag F_dinding di bawah panah putus-putus
+      if (!veryNarrow) {
+        tagWithInspect(
+          ctx, s, 'fWallTag',
+          Math.max(10, Math.min(viewW - 10, wx1 + (ufx < 0 ? 12 : -12))),
+          Math.min(viewH - 14, Math.max(csBot + 16, wy1 + 12)),
+          narrow ? 'F_dinding' : `F_dinding = −F (${fmtSigned1(el.wallAngleDeg)}°)`,
+          '#e5484d', ufx < 0 ? 'left' : 'right',
+        );
+      }
+    }
   }
 }
 
@@ -347,6 +1646,10 @@ export function drawScene(ctx, s, parts, viewW, viewH) {
   if (s.mode === 'tank') drawTankScene(ctx, s, parts, viewW, viewH);
   else if (s.mode === 'hydraulic') drawHydraulicScene(ctx, s, parts, viewW, viewH);
   else if (s.mode === 'moving') drawMovingScene(ctx, s, parts, viewW, viewH);
-  else drawNozzleScene(ctx, s, parts, viewW, viewH);
+  else if (s.mode === 'jet') {
+    if (s.jetSubMode === 'elbow') drawElbowScene(ctx, s, parts, viewW, viewH);
+    else drawJetScene(ctx, s, parts, viewW, viewH);
+  }
+  else drawRocketScene(ctx, s, parts, viewW, viewH);
   drawHoverHighlight(ctx, s);
 }

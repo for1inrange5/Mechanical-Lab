@@ -3,5 +3,6 @@ export const SCENARIOS = [
   { id: 'tank', label: '1. Tangki statis (Fixed CV)', shortLabel: 'Tangki', icon: 'container' },
   { id: 'hydraulic', label: '2. Pipa rem hidrolik', shortLabel: 'Hidrolik', icon: 'gauge' },
   { id: 'moving', label: '3. Piston bergerak (Moving CV)', shortLabel: 'Piston', icon: 'move-vertical' },
-  { id: 'nozzle', label: '4. Nosel (Momentum Flow)', shortLabel: 'Nosel', icon: 'wind' },
+  { id: 'jet', label: '4. Jet ke pelat (Momentum)', shortLabel: 'Jet', icon: 'wind' },
+  { id: 'rocket', label: '5. Roket (Moving CV)', shortLabel: 'Roket', icon: 'rocket' },
 ];

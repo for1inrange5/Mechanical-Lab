@@ -34,12 +34,12 @@ export function MobileTopBar({ sim, onSelectScenario }) {
 
 // Panel kontrol inline mobile, tampil tepat di bawah kanvas (kanvas sticky selama panel terlihat).
 export function MobileControls({ sim, mOutEff, fluidObj }) {
-  const { fluid, setFluid } = sim;
+  const { mode, fluid, setFluid } = sim;
 
   return (
     <section className="surface-card p-4 sm:p-5 flex flex-col gap-5 lg:hidden" aria-label="Kontrol simulasi">
       <ScenarioControls sim={sim} mOutEff={mOutEff} />
-      <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />
+      {mode !== 'rocket' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
       <LayerControls sim={sim} />
     </section>
   );

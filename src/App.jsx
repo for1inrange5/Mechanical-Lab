@@ -13,11 +13,25 @@ import { useSimulation } from './simulation/useSimulation.js';
 export default function App() {
   const sim = useSimulation();
   const isDesktop = useIsDesktop();
-  const { mode, mIn, mOut, vIn, vOut, pistonVel, telemetry, fluid, switchScenario } = sim;
   const {
-    mOutEff, rateEff, pIn, pOut, fReak, fluidObj, concept,
+    mode, mIn, mOut, vJet, jetAngle, pistonVel, telemetry, fluid, switchScenario,
+    jetSubMode, elbowVIn, elbowVOut, elbowAngle,
+    hydFrontBias, hydLeak, hydAirBubble,
+    rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+  } = sim;
+  const {
+    mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta,
+    hyd, elbow,
+    rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
+    rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain,
+    fluidObj, concept,
     pageTitle, pageSubtitle, regimeDot, regimeLabel,
-  } = deriveScenario({ mode, mIn, mOut, vIn, vOut, pistonVel, telemetry, fluid });
+  } = deriveScenario({
+    mode, mIn, mOut, vJet, jetAngle, pistonVel, telemetry, fluid,
+    jetSubMode, elbowVIn, elbowVOut, elbowAngle,
+    hydFrontBias, hydLeak, hydAirBubble,
+    rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+  });
 
   // Di mobile, pindah skenario lewat tab atas selalu membawa pengguna kembali ke kanvas.
   const handleMobileScenario = useCallback((nextMode) => {
@@ -55,7 +69,22 @@ export default function App() {
           telemetry={telemetry}
           pIn={pIn}
           pOut={pOut}
-          fReak={fReak}
+          fPlate={fPlate}
+          eqMass={eqMass}
+          jetAngle={jetAngle}
+          jetSubMode={jetSubMode}
+          elbow={elbow}
+          hyd={hyd}
+          hydLeak={hydLeak}
+          hydAirBubble={hydAirBubble}
+          rocketMass={rocketMass}
+          rocketVel={rocketVel}
+          rocketThrust={rocketThrust}
+          rocketAccel={rocketAccel}
+          rocketVGasGround={rocketVGasGround}
+          rocketPropRemain={rocketPropRemain}
+          rocketBurnout={rocketBurnout}
+          rocketMdotEff={rocketMdotEff}
         />
 
         {/* Di mobile: kanvas sticky + kontrol inline di bawahnya. Di desktop: kolom biasa (lg:contents). */}
@@ -75,16 +104,41 @@ export default function App() {
 
         {/* Chart + Live KaTeX Equation */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4">
-          <HistoryChart mode={mode} chartCanvasRef={sim.chartCanvasRef} />
+          <HistoryChart mode={mode} jetSubMode={jetSubMode} chartCanvasRef={sim.chartCanvasRef} />
           <EquationPanel
             mode={mode}
             mIn={mIn}
             mOutEff={mOutEff}
             rateEff={rateEff}
-            vIn={vIn}
-            vOut={vOut}
-            fReak={fReak}
+            vJet={vJet}
+            jetAngle={jetAngle}
+            cosTheta={cosTheta}
+            pIn={pIn}
+            pOut={pOut}
+            fPlate={fPlate}
+            eqMass={eqMass}
+            jetSubMode={jetSubMode}
+            elbow={elbow}
+            elbowVIn={elbowVIn}
+            elbowVOut={elbowVOut}
+            elbowAngle={elbowAngle}
             hydBoundary={sim.hydBoundary}
+            hyd={hyd}
+            hydLeak={hydLeak}
+            hydAirBubble={hydAirBubble}
+            rocketM0={rocketM0}
+            rocketMDry={rocketMDry}
+            rocketMdot={rocketMdot}
+            rocketMdotEff={rocketMdotEff}
+            rocketVe={rocketVe}
+            rocketMass={rocketMass}
+            rocketVel={rocketVel}
+            rocketBurnTime={rocketBurnTime}
+            rocketBurnout={rocketBurnout}
+            rocketThrust={rocketThrust}
+            rocketAccel={rocketAccel}
+            rocketVGasGround={rocketVGasGround}
+            rocketFrame={rocketFrame}
           />
         </section>
 

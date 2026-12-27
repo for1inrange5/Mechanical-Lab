@@ -1,4 +1,4 @@
-import { Container, Gauge, MoveVertical, Pause, Play, RotateCcw, Wind } from 'lucide-react';
+import { Container, Gauge, MoveVertical, Pause, Play, Rocket, RotateCcw, Wind } from 'lucide-react';
 
 // Pemetaan nama ikon (sesuai data skenario) ke komponen lucide-react.
 const ICONS = {
@@ -6,6 +6,7 @@ const ICONS = {
   gauge: Gauge,
   'move-vertical': MoveVertical,
   wind: Wind,
+  rocket: Rocket,
   pause: Pause,
   play: Play,
   'rotate-ccw': RotateCcw,

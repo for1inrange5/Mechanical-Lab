@@ -97,6 +97,7 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
 ## Fase 2 — Kedalaman fisika & pedagogi
 
 - [ ] **2.1 Massa jenis & geometri benar-benar dihitung**
+  - *Catatan progres:* mode `hydraulic` sudah memiliki model gangguan **Gelembung udara (kompresibel)** sehingga suku `d(ρV)/dt` aktif secara dinamis pada manifold 4 roda (`FL`, `FR`, `BL`, `BR`). Perhitungan massa jenis & luas penampang lintas seluruh skenario masih terbuka.
   - Tambah luas penampang (atau diameter) pipa masuk/nosel keluar sebagai parameter/konstanta eksplisit; gunakan kontinuitas \(A_{\text{in}} v_{\text{in}} = A_{\text{out}} v_{\text{out}}\) dan \(\dot m = \rho A v\).
   - Fluida pilihan harus memengaruhi hasil (mis. udara butuh kecepatan/debit berbeda untuk \(\dot m\) yang sama) dan/atau tampilan vektor; tampilkan nilai ρ yang benar di persamaan.
   - *Kriteria:* unit test untuk tiap fluida; KPI, EquationPanel, chart, dan ConceptCards konsisten; asumsi dan keterbatasan ditulis.
@@ -122,7 +123,8 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
 ## Fase 3 — Konten & jangkauan
 
 - [ ] **3.1 Skenario ke-5**
-  - Usulan: "Turbin/energi aliran" (daya dari momentum/energi) atau "Cabang pipa (junction)" (konservasi massa banyak inlet/outlet). Manfaatkan registri skenario dari 0.4.
+  - *Progres:* skenario ke-5 **Roket (Moving CV)** sudah ditambahkan (fisika 1D vertikal ideal, toggle Acuan roket vs tanah, chart 2 sumbu, preset Roket ringan/berat, inspeksi hover/tap semua label & komponen), dan skenario 4 kini memiliki sub-mode **Belokan pipa (elbow)** 2D (`F = ṁ(v_out − v_in)` untuk 45°/90°/135° dengan `v_in`/`v_out` terpisah) di samping **Jet ke pelat**. Refaktor registri skenario dari 0.4 dan e2e permanen dari 0.3 masih terbuka.
+  - Usulan awal: "Turbin/energi aliran" atau "Cabang pipa (junction)". Manfaatkan registri skenario dari 0.4.
   - *Kriteria:* ikon, konsep, persamaan, preset, dan e2e diperluas; tidak merusak 4 skenario lama.
 
 - [ ] **3.2 Dwibahasa ID/EN**

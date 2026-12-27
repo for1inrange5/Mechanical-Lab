@@ -3,7 +3,7 @@ export const CONCEPTS = {
   tank: {
     heading: 'Materi inti: Tangki statis (Fixed Control Volume)',
     intro: 'Pada Control Volume tetap, batas imajiner (CS) tidak bergerak sehingga perubahan massa hanya ditentukan oleh selisih aliran masuk dan keluar.',
-    badge: 'Topik 1 / 4 · Mass Balance',
+    badge: 'Topik 1 / 5 · Mass Balance',
     cards: [
       {
         title: '1. Control Volume (CV)',
@@ -26,34 +26,34 @@ export const CONCEPTS = {
     ],
   },
   hydraulic: {
-    heading: 'Materi inti: Pipa rem hidrolik (Incompressible CV)',
-    intro: 'Pemilihan batas CS yang tepat membuat analisis sistem hidrolik jauh lebih sederhana.',
-    badge: 'Topik 2 / 4 · Boundary Choice',
+    heading: 'Materi inti: Sistem rem hidrolik 4 roda (Automotive Braking CV)',
+    intro: 'Pada kondisi normal, manifold bercabang ke empat roda (FL, FR, BL, BR) menjaga jumlah aliran keluar sama dengan aliran masuk. Kebocoran atau gelembung udara langsung merusak keseimbangan tersebut.',
+    badge: 'Topik 2 / 5 · Boundary & Faults',
     cards: [
       {
-        title: '1. Fluida tak termampatkan',
-        tex: '\\rho = \\text{konstan},\\; V_{\\text{CV}} = \\text{konstan}',
+        title: '1. Manifold 4 roda (normal)',
+        tex: '\\dot{m}_{\\text{in}} = \\dot{m}_{\\text{FL}} + \\dot{m}_{\\text{FR}} + \\dot{m}_{\\text{BL}} + \\dot{m}_{\\text{BR}}',
         color: 'text-accent',
-        body: 'Oli rem tidak bisa dimampatkan dan dinding pipa kaku tidak mengembang, sehingga tidak ada massa yang bisa menumpuk di dalam pipa.',
+        body: 'Dengan oli tak termampatkan dan pipa kaku yang rapat, d(ρV)/dt = 0. Pembagian depan-belakang (mis. 60/40 atau 50/50) tetap menjaga Σṁ_roda = ṁ_in setiap saat.',
       },
       {
-        title: '2. Keseimbangan seketika',
-        tex: '\\dot{m}_{\\text{in}} = \\dot{m}_{\\text{out}} \\;\\Rightarrow\\; \\frac{dm_{\\text{CV}}}{dt} = 0',
-        color: 'text-pos',
-        body: 'Begitu pedal ditekan di master silinder, debit massa yang masuk di ujung kiri langsung keluar dengan nilai identik di ujung kaliper.',
+        title: '2. Kebocoran & gelembung udara',
+        tex: '\\dot{m}_{\\text{in}} - \\sum \\dot{m}_{\\text{roda}} - \\dot{m}_{\\text{bocor}} = \\frac{d(\\rho V)}{dt}',
+        color: 'text-neg',
+        body: 'Kebocoran membuang massa keluar dari manifold sehingga aliran ke empat roda turun. Gelembung udara bersifat kompresibel: saat ditekan ia menyimpan massa sementara (d(ρV)/dt ≠ 0) dan membuat rem terasa empuk.',
       },
       {
         title: '3. Strategi memilih batas CS',
         tex: 'F_1 / A_1 = F_2 / A_2 = P',
         color: 'text-amberTone',
-        body: 'Potong batas CS melintang di jalur pipa kaku yang alirannya jelas, bukan menempel pada piston yang bergerak, agar perhitungannya ringkas.',
+        body: 'Memotong batas CS melintang di pipa/manifold kaku (diam) jauh lebih sederhana daripada menempelkan CS pada piston master dan empat kaliper yang bergerak.',
       },
     ],
   },
   moving: {
     heading: 'Materi inti: Piston bergerak (Moving Control Volume)',
     intro: 'Ketika salah satu batas CS menempel pada benda bergerak, volume CV berubah terhadap waktu.',
-    badge: 'Topik 3 / 4 · Moving CV',
+    badge: 'Topik 3 / 5 · Moving CV',
     cards: [
       {
         title: '1. Volume berubah terhadap waktu',
@@ -75,28 +75,78 @@ export const CONCEPTS = {
       },
     ],
   },
-  nozzle: {
-    heading: 'Materi inti: Nosel dan Momentum Flow',
-    intro: 'Fluida yang dipercepat melewati penyempitan nosel membawa laju momentum keluar yang lebih besar, menghasilkan gaya reaksi berlawanan arah.',
-    badge: 'Topik 4 / 4 · Momentum Flow',
+  jet: {
+    heading: 'Materi inti: Semburan jet ke pelat/sudu (Momentum Flow)',
+    intro: 'Ketika semburan air menumbuk pelat datar atau mangkuk turbin Pelton, perubahan laju momentum fluida arah-x menghasilkan gaya dorong nyata yang bisa dirasakan langsung seperti menahan beban.',
+    badge: 'Topik 4 / 5 · Momentum Flow',
     cards: [
       {
-        title: '1. Aliran momentum konvektif',
-        tex: '\\dot{\\vec{P}} = \\dot{m}\\vec{v} = \\rho A v^2\\,\\hat{n}',
-        color: 'text-amberTone',
-        body: 'Aliran massa yang bergerak membawa momentum per detik bersatuan Newton (kg·m/s²). Makin cepat jet keluar, makin besar dorongannya.',
-      },
-      {
-        title: '2. Neraca gaya pada nosel',
-        tex: '\\sum \\vec{F}_{\\text{eks}} = \\dot{\\vec{P}}_{\\text{out}} - \\dot{\\vec{P}}_{\\text{in}} + \\frac{d\\vec{P}_{\\text{CV}}}{dt}',
+        title: '1. Neraca momentum lengkap (CV tunak)',
+        tex: '\\sum F_{\\text{fluida},x} = \\underbrace{\\frac{dP_{\\text{CV},x}}{dt}}_{=\\,0} + \\dot{P}_{\\text{out},x} - \\dot{P}_{\\text{in},x}',
         color: 'text-accent',
-        body: 'Pada aliran tunak, gaya penahan yang harus diberikan dudukan nosel sama dengan selisih momentum keluar dikurangi momentum masuk.',
+        body: 'Pada aliran tunak, momentum di dalam Control Volume tidak berubah terhadap waktu sehingga gaya total pada fluida murni berasal dari selisih momentum konvektif keluar dan masuk.',
       },
       {
-        title: '3. Syarat kerangka inersia',
-        tex: '\\vec{a}_{\\text{ref}} = \\vec{0} \\;\\Rightarrow\\; \\vec{v}_{\\text{rel}} = \\vec{v} - \\vec{v}_{\\text{CS}}',
+        title: '2. Pengaruh sudut belok & simetri arah-y',
+        tex: '\\begin{aligned} F_{\\text{pelat},x} &= \\dot{m}v(1 - \\cos\\theta) \\\\ \\dot{P}_{\\text{out},y} &= \\tfrac{\\dot{m}}{2}v\\sin\\theta - \\tfrac{\\dot{m}}{2}v\\sin\\theta = 0 \\end{aligned}',
+        color: 'text-amberTone',
+        body: 'Deflektor simetris membagi aliran sama besar ke atas dan ke bawah (ṁ/2) sehingga gaya vertikal saling meniadakan. Makin besar sudut belok θ, makin besar perubahan momentum arah-x.',
+      },
+      {
+        title: '3. Pelat datar vs mangkuk Pelton',
+        tex: '\\begin{aligned} F_{90^\\circ} &= \\dot{m}v, \\quad F_{180^\\circ} = 2\\dot{m}v \\\\ m_{\\text{ekuiv}} &= \\frac{F_{\\text{pelat},x}}{g} \\end{aligned}',
         color: 'text-pos',
-        body: 'Hukum II Newton pada CV berlaku di kerangka tak berakselerasi (inersia). Untuk roket yang berakselerasi, tambahkan suku percepatan kerangka.',
+        body: 'Pada pelat datar (90°), momentum arah-x hilang menjadi nol. Pada mangkuk turbin Pelton (180°), arah air dibalik sehingga gaya dorong menjadi 2× lipat. Bagi dengan g = 9,81 m/s² untuk membandingkannya dengan massa beban nyata.',
+      },
+    ],
+  },
+  elbow: {
+    heading: 'Materi inti: Belokan pipa / Elbow (Momentum Flow 2D)',
+    intro: 'Pada belokan pipa (elbow), fluida berbelok dari arah horizontal (+x) ke sudut θ sehingga vektor momentum berubah dalam dua sumbu sekaligus. Tumpuan pipa harus memberi gaya reaksi 2D untuk menahan aliran tersebut.',
+    badge: 'Topik 4 / 5 · Elbow 2D',
+    cards: [
+      {
+        title: '1. Hukum II Newton bentuk vektor',
+        tex: '\\vec{F}_{\\text{fluida}} = \\dot{m}(\\vec{v}_{\\text{out}} - \\vec{v}_{\\text{in}})',
+        color: 'text-accent',
+        body: 'Untuk aliran tunak di dalam CV (mengabaikan tekanan dan berat fluida), gaya bersih yang dikerjakan dinding pipa pada fluida sama dengan selisih vektor momentum keluar dan masuk.',
+      },
+      {
+        title: '2. Komponen Fx, Fy & resultan',
+        tex: '|\\vec{F}| = \\sqrt{F_x^2 + F_y^2}, \\quad \\alpha = \\operatorname{atan2}(F_y, F_x)',
+        color: 'text-amberTone',
+        body: 'Uraikan kecepatan keluar menjadi v_out cos θ dan v_out sin θ. Mengubah v_out (pipa mengecil/melebar) atau sudut 45°/90°/135° langsung mengubah besar serta arah resultan.',
+      },
+      {
+        title: '3. Gaya reaksi vs gaya pada dinding',
+        tex: '\\vec{F}_{\\text{dinding}} = -\\vec{F}_{\\text{fluida}} = \\dot{m}(\\vec{v}_{\\text{in}} - \\vec{v}_{\\text{out}})',
+        color: 'text-pos',
+        body: 'Berdasarkan hukum III Newton, fluida mendorong dinding belokan ke arah luar tikungan sebesar −F_fluida. Tumpuan harus menahan gaya itu dengan arah berlawanan (F_fluida).',
+      },
+    ],
+  },
+  rocket: {
+    heading: 'Materi inti: Roket (Moving Control Volume)',
+    intro: 'Pada roket, gas buang terus meninggalkan Control Volume bergerak dengan kecepatan relatif v_e. Model 1D vertikal ideal ini (tanpa drag dan tanpa gravitasi) memperlihatkan gaya dorong, berkurangnya massa, dan perbedaan kerangka acuan.',
+    badge: 'Topik 5 / 5 · Rocket CV',
+    cards: [
+      {
+        title: '1. Gaya dorong dari laju momentum',
+        tex: 'F_{\\text{thrust}} = \\dot{m}\\,v_e',
+        color: 'text-amberTone',
+        body: 'Selama propelan masih tersisa, semburan gas ke bawah membawa momentum keluar dari nosel dan menghasilkan gaya dorong ke atas sebesar ṁ · v_e. Saat massa m(t) menyusut, percepatan a = F / m(t) ikut membesar.',
+      },
+      {
+        title: '2. Moving CV & kerangka non-inersia',
+        tex: 'm(t) = m_0 - \\dot{m}t \\;\\ge\\; m_{\\text{dry}}',
+        color: 'text-accent',
+        body: 'Batas CS mengikuti badan roket yang berakselerasi (kerangka non-inersia). Massa di dalam CV berkurang sampai batas massa kering m_dry; setelah habis, ṁ_eff = 0, F = 0, dan a = 0 sehingga roket meluncur konstan.',
+      },
+      {
+        title: '3. Acuan roket vs acuan tanah',
+        tex: 'v_{\\text{gas,tanah}} = v_{\\text{roket}} - v_e',
+        color: 'text-pos',
+        body: 'Dengan arah atas positif (+): dalam acuan roket, gas selalu keluar ke bawah sebesar v_e. Dalam acuan tanah, saat v_roket < v_e gas bergerak turun, namun saat v_roket > v_e gas tampak ikut naik terhadap tanah.',
       },
     ],
   },

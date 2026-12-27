@@ -37,8 +37,8 @@ export default function Sidebar({ sim, mOutEff, fluidObj }) {
         {/* Dynamic Controls */}
         <ScenarioControls sim={sim} mOutEff={mOutEff} />
 
-        {/* Fluid */}
-        <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />
+        {/* Fluid (sembunyikan di mode roket karena propelan berupa gas pembakaran) */}
+        {mode !== 'rocket' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
 
         {/* Visual toggles */}
         <LayerControls sim={sim} />
