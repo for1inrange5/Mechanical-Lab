@@ -1,0 +1,144 @@
+# AGENTS.md — Panduan Kerja Agen untuk Mechanical-Lab
+
+> Dokumen ini adalah **kompas** proyek. Baca sampai habis sebelum mengubah kode.
+> Backlog dan rencana pengembangan ada di [ROADMAP.md](./ROADMAP.md).
+
+## 1. Apa ini dan untuk siapa
+
+Mechanical-Lab adalah laboratorium simulasi interaktif berbahasa Indonesia untuk konsep dasar teknik mesin (referensi MIT 2.000 — *How and Why Machines Work*): **Control Volume (CV)**, **Control Surface (CS)**, neraca massa, dan **Momentum Flow**.
+
+- Live: https://for1inrange5.github.io/Mechanical-Lab/
+- Repo: https://github.com/for1inrange5/Mechanical-Lab
+- Pengguna: mahasiswa teknik, pelajar mandiri, dan pengajar yang butuh demonstrasi kelas.
+- Bukan tujuan: landing page marketing, kalkulator teknik umum, atau mesin fisika riset.
+
+**North Star:** pengguna bisa **memprediksi → memanipulasi → mengamati → menjelaskan**.
+Setiap perubahan harus membuat minimal salah satu dari empat langkah itu lebih jelas, lebih benar, atau lebih cepat. Jika sebuah fitur hanya mempercantik tanpa memperkuat salah satunya, tunda dulu.
+
+## 2. Status jujur saat ini
+
+Per Des 2026 (commit `0b79dc0`) — **fondasi sudah kuat, belum selesai sebagai produk belajar**.
+
+**Sudah kuat**
+- Migrasi penuh dari satu file `index.html` (CDN) ke **React 18 + Vite 7 + Tailwind CSS 3** (config file) dengan dependency npm: KaTeX, Chart.js, lucide-react.
+- Empat skenario berfungsi: Tangki statis, Pipa rem hidrolik, Piston bergerak, Nosel. Canvas 60fps, grafik riwayat 20 detik, persamaan KaTeX real-time, tooltip CV/CS, shortcut `Space`/`R`, responsif tanpa overflow horizontal di 390px.
+- Deploy otomatis via GitHub Actions ke GitHub Pages; situs live sudah diverifikasi: tanpa 404, console error, maupun exception.
+
+**Belum ada / masih lemah**
+- Tidak ada test otomatis, linter, typecheck, atau skrip e2e yang tersimpan di repo. Verifikasi sebelumnya ad-hoc (skrip CDP di folder temp).
+- `useSimulation.js` masih berupa *god hook*: 15 `useState`, mirror effect manual ke `simRef`, dan logika reset/switch yang menduplikasi nilai default di beberapa file (`initial.js`, `useSimulation.js`, `INITIAL_TELEMETRY`, preset sidebar).
+- Percabangan `mode === ...` tersebar di `physics.js`, `derive.js`, `chart.js`, `scenes.js`, `Sidebar.jsx`, `KpiStrip.jsx`, `EquationPanel.jsx`, `HistoryChart.jsx`. Menambah skenario ke-5 saat ini menyentuh ~8 file.
+- Aksesibilitas masih dasar: `role="tab"` tanpa roving tabindex/arrow keys, switch tanpa `aria-label`, handler global `Space` membajak tombol/switch yang sedang fokus, tooltip hanya via hover, belum menghormati `prefers-reduced-motion`.
+- Belum ada deep-link/URL state, persistensi localStorage, atau judul dokumen per skenario. Refresh selalu kembali ke kondisi awal.
+- Fisika sengaja disederhanakan dan belum konsisten: massa jenis fluida **hanya memengaruhi warna dan teks ρ**, belum masuk perhitungan; luapan tangki hanya clamp di 100 kg; hidrolik memakai massa tersimpan konstan (ilustratif); label sumbu X chart hasil seed sebagian kosong.
+- Tidak ada error boundary, meta Open Graph, atau skrip `engines` di `package.json` (Vite 7 butuh Node 20.19+ / 22.12+; CI memakai Node 24).
+
+## 3. Konstitusi desain (jangan dilanggar tanpa alasan kuat)
+
+- **Palet graphite gelap:** `bgDeep #0f0f10`, `bgPage #141415`, `bgCard #19191b`, `bgRaised #232325`; border hairline `rgba(237,237,237,0.08–0.14)`. Aksen: `accent #38bdf8`, `pos #4cc38a`, `neg #e5484d`, `amberTone #d99b26`. Token warna ada di `tailwind.config.js` dan `src/index.css`.
+- **Tipografi:** IBM Plex Sans (UI) + IBM Plex Mono (angka, satuan, rumus). Angka pakai `tabular-nums`; desimal koma via `fmt1`; tanda plus/minus tipografis via `fmtSigned1`. Jangan memformat angka dengan `toLocaleString` di dalam loop.
+- **Rasa instrumen:** padat, tenang, presisi. Radius 8–12px, tombol solid, garis tipis. Hindari gradien neon, glassmorphism, glow berlebih, emoji, copy marketing, dan kartu dekoratif tanpa data.
+- **Bahasa:** seluruh teks UI berbahasa Indonesia; notasi fisika dirender lewat komponen `Tex` (KaTeX), bukan teks polos atau gambar.
+- **Dependency:** jangan menambah CDN/`<script>` eksternal atau library berat tanpa alasan jelas. Font Google sudah ada di `index.html`; paket lain lewat npm.
+
+## 4. Arsitektur & alur data
+
+```text
+React state (useSimulation: mode, slider, toggle)
+   │  mirror effect (useEffect)
+   ▼
+simRef (mutable, dibaca loop 60fps)
+   ├── stepPhysics() ──► mStored, pistonPos, particles[], history[]
+   ├── drawScene(ctx, sim, particles) ──► canvas utama
+   └── setTelemetry @10fps ──► deriveScenario() ──► KpiStrip, header, EquationPanel, ConceptCards
+Chart.js: HistoryChart canvas + chartObjRef (imperatif, destroy saat unmount)
+```
+
+**Aturan yang tidak boleh dilanggar**
+
+1. Loop 60fps **tidak boleh** memicu re-render tiap frame. Jangan memindahkan objek simulasi ke `useState`; jangan memanggil `setState` di `stepPhysics`/`drawScene` kecuali callback yang sudah ada (`setPistonVel` saat piston memantul). Telemetry disinkronkan maksimal 10fps.
+2. `simRef` adalah sumber kebenaran selama simulasi berjalan; state React adalah sumber kebenaran untuk kontrol. Field baru **wajib** dicerminkan di mirror effect `useSimulation.js`.
+3. Semua efek harus **StrictMode-safe**: cleanup chart (`chart.destroy()`), `cancelAnimationFrame`, `removeEventListener`, resize listener, dan jangan menginisialisasi resource dua kali tanpa cleanup.
+4. Koordinat canvas memakai ruang logis `viewW × viewH` (bukan piksel fisik). DPR dibatasi 2. `csRect` dalam koordinat logis dan dipakai untuk deteksi hover; jangan mencampur dengan client coordinates.
+5. `deriveScenario()`, `fmt*`, dan data di `src/data/` harus murni. Aturan nilai efektif (`mOutEff`, `rateEff`) harus konsisten antara `physics.js`, `derive.js`, `seedHistory`, dan `chart.js`.
+6. Aset harus relatif terhadap `base: './'` agar jalan di sub-path GitHub Pages. Jangan hard-code `/assets` atau origin.
+7. Jangan memakai `window.lucide`, CDN script, atau import React default yang tidak perlu (JSX runtime otomatis). Ikon dipetakan di `LucideIcon.jsx`.
+
+**Peta file**
+
+| Path | Tanggung jawab |
+| --- | --- |
+| `index.html` | Titik masuk Vite: meta, font, favicon, `#root` |
+| `src/main.jsx` | Bootstrap React (`createRoot` + `StrictMode`) |
+| `src/App.jsx` | Komposisi halaman; memanggil `useSimulation` + `deriveScenario` |
+| `src/components/Sidebar.jsx` | Navigasi skenario, play/pause/reset, slider, preset, fluida, toggle visual, fokus inspeksi |
+| `src/components/KpiStrip.jsx` | Empat kartu metrik utama per skenario |
+| `src/components/SimulationCanvas.jsx` | Panggung canvas + tooltip inspeksi CV/CS |
+| `src/components/HistoryChart.jsx` | Bingkai kartu grafik + legenda |
+| `src/components/EquationPanel.jsx` | Persamaan aktif + substitusi angka real-time |
+| `src/components/ConceptCards.jsx` | Kartu materi inti per skenario |
+| `src/components/Tex.jsx` | Renderer KaTeX (`renderToString`) + fallback HTML (`texFallback.js`) |
+| `src/components/LucideIcon.jsx` | Pemetaan nama ikon → komponen lucide-react |
+| `src/data/fluids.js` | Properti & warna fluida (air, oli, udara) |
+| `src/data/scenarios.js` | Daftar skenario sidebar |
+| `src/data/concepts.js` | Heading, intro, badge, dan 3 kartu materi tiap skenario |
+| `src/data/texFallback.js` | Fallback HTML/CSS bila KaTeX gagal |
+| `src/lib/format.js` | Format angka Indonesia (`fmt1`, `fmtSigned1`, `fmtDot1`) |
+| `src/simulation/useSimulation.js` | State, mirror effect, loop rAF, Chart.js init, shortcut, hover, switch/reset |
+| `src/simulation/physics.js` | Langkah fisika per frame (neraca massa, piston, partikel, sampel grafik) |
+| `src/simulation/scenes.js` | Adegan canvas tiap skenario |
+| `src/simulation/draw.js` | Primitif gambar: grid, panah, tag, kotak CS |
+| `src/simulation/chart.js` | Konfigurasi & mode Chart.js |
+| `src/simulation/derive.js` | Nilai turunan untuk UI: judul, status rezim, KPI, konsep |
+| `src/simulation/initial.js` | State awal, partikel, riwayat grafik, telemetry |
+| `vite.config.js` | React plugin, `base: './'`, manualChunks |
+| `tailwind.config.js` / `postcss.config.js` | Tema & pipeline CSS |
+| `.github/workflows/deploy.yml` | Build + deploy GitHub Pages dari `main` |
+
+## 5. Kontrak fisika & pedagogi
+
+| Skenario | State kunci | Perilaku saat ini |
+| --- | --- | --- |
+| `tank` (Fixed CV) | `mStored` 0..100, `mMax=100`, `mIn`, `mOut` | `mStored += (mIn - mOut) * dt`, di-clamp; `overflowing` saat penuh dan `mIn > mOut`; `empty` saat kosong dan `mOut > mIn`; `rateEff = 0` saat overflow/empty. Default 45 kg, 6/4 kg/s. |
+| `hydraulic` (Incompressible CV) | `mIn`, `hydBoundary` (`pipe`/`piston`) | `mOutEff = mIn`, `dm/dt = 0`, `mStored = 18` ilustratif. `hydBoundary` hanya mengubah visual CS dan narasi, bukan angka. |
+| `moving` (Moving CV) | `mStored` 5..100, `pistonPos` 0.22..0.88, `pistonVel` −1.2..1.2 | Piston bergerak sesuai `pistonVel`; memantul di batas dan membalik tanda kecepatan (callback `setPistonVel`); KPI ke-3 = kecepatan piston, KPI ke-4 = `pistonPos*100%` dan massa di CV. |
+| `nozzle` (Momentum Flow) | `mIn`, `vIn`, `vOut` | Aliran tunak (`mOut = mIn`); `P_in = mIn*vIn`, `P_out = mIn*vOut`, `F_reaksi = mIn*(vOut - vIn)`. Chart memakai Newton dan sumbu Y diperluas. |
+
+- **Fluida** (air 1000, oli 870, udara 1.2 kg/m³) saat ini hanya memengaruhi tint/warna dan teks ρ. Jangan menulis klaim bahwa fluida mengubah angka sebelum item ROADMAP 2.1 dikerjakan.
+- Jika mengubah model fisika, perbarui **semua** titik terkait: `physics.js`, `derive.js`, `chart.js` (seed/label/skala), `KpiStrip.jsx`, `EquationPanel.jsx`, `concepts.js`/`texFallback.js` bila rumus berubah, test, dan ROADMAP.
+- Isi materi mengacu pada kontrol volume & permukaan kontrol: CS berpori tempat fluida melintas, dinding padat tanpa aliran massa, dan momentum flow konvektif. Jaga istilah Indonesia konsisten dengan materi yang ada.
+
+## 6. Cara verifikasi (wajib sebelum push)
+
+Saat ini belum ada test suite di repo. Minimal lakukan:
+
+1. `npm run build` sukses tanpa error.
+2. Jalankan `npm run preview` lalu verifikasi di browser/headless Edge + CDP:
+   - 4 skenario bisa dipilih; `h1` sesuai; tidak ada `.katex-error`.
+   - Canvas beranimasi (mis. `canvas.toDataURL()` berubah antar waktu), chart ter-render.
+   - Pause/Lanjut, Ulang, `Space`, `R` bekerja; slider mengubah KPI; preset (Isi/Tunak/Kuras, Selang/Nosel jet/Roket), fluida, toggle, fokus inspeksi bekerja.
+   - Hover area CV & tepi CS memunculkan tooltip yang benar dan hilang saat pointer keluar.
+   - Lebar 390px: `document.documentElement.scrollWidth <= window.innerWidth`.
+   - 0 console error, 0 uncaught exception, 0 request gagal (termasuk favicon).
+3. Setelah push ke `main`, workflow **Deploy to GitHub Pages** harus hijau dan situs live memuat aset baru. Verifikasi https://for1inrange5.github.io/Mechanical-Lab/ dengan cache diabaikan.
+
+Skrip CDP ad-hoc sebelumnya **tidak** ikut repo (ada di folder temp). Menjadikannya skrip permanen adalah item ROADMAP 0.3.
+
+## 7. Peta jalan singkat
+
+Detail, kriteria penerimaan, dan urutan ada di [ROADMAP.md](./ROADMAP.md).
+
+- **Fase 0 — Safety net & kerapian:** lint + Vitest, registri skenario & satu sumber default, smoke/e2e masuk repo, perbaikan shortcut `Space`, aksesibilitas dasar, `prefers-reduced-motion`.
+- **Fase 1 — Pengalaman belajar:** URL hash/deep-link + localStorage, judul & meta per skenario, panel asumsi model, chart lebih informatif, error boundary, mobile lebih ringkas.
+- **Fase 2 — Kedalaman fisika & pedagogi:** massa jenis dan geometri benar-benar dihitung, luapan tangki realistis, Moving CV volumetrik, mode "Prediksi lalu buktikan", tantangan.
+- **Fase 3 — Konten & jangkauan:** skenario ke-5, dwibahasa ID/EN, PWA offline, ekspor ringkasan, visual regression.
+
+## 8. Gaya kerja yang diharapkan dari agen
+
+- Pilih tugas terkecil yang memberi dampak; **jangan refactor besar tanpa diminta**. Jaga perubahan tetap fokus dan mudah direview.
+- Tetap **JavaScript + JSDoc**. Jangan migrasi ke TypeScript, Redux/Zustand, Next.js, atau Tailwind v4 tanpa persetujuan eksplisit.
+- Jangan mengubah perilaku visual, teks Indonesia, atau angka default yang ada tanpa alasan jelas dan tanpa memperbarui dokumentasi/test.
+- Jika menemukan bug di luar lingkup tugas, catat di ROADMAP atau laporan akhir; jangan menyelundupkannya diam-diam ke perubahan besar.
+- Perbarui `AGENTS.md` / `ROADMAP.md` / `README.md` bila arsitektur, status, atau rencana berubah (centang item ROADMAP yang selesai).
+- Commit kecil dengan pesan jelas berbahasa Inggris (mengikuti konvensi repo: `Convert ...`, `Add ...`, `Fix ...`); push biasa ke `main` tanpa force push.
+- Jika mengubah dependency: jalankan `npm install` agar `package-lock.json` ikut, dan pastikan `npm ci` di CI tetap jalan (Node 24 di workflow; Vite 7 mensyaratkan Node ≥20.19 atau ≥22.12).

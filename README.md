@@ -82,6 +82,11 @@ Mechanical-Lab/
       └─ initial.js              # State awal simulasi, partikel, riwayat grafik
 ```
 
+## Dokumentasi Pengembangan
+
+- [AGENTS.md](./AGENTS.md) — panduan kerja agen/kontributor: visi produk, konstitusi desain, arsitektur & aturan teknis, kontrak fisika, dan checklist verifikasi.
+- [ROADMAP.md](./ROADMAP.md) — rencana pengembangan bertahap (Fase 0–3) beserta kriteria penerimaan.
+
 ## Deploy ke GitHub Pages
 
 Repositori ini otomatis di-build dan di-deploy oleh GitHub Actions setiap kali ada push ke branch `main` (lihat `.github/workflows/deploy.yml`).
