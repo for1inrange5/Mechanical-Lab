@@ -1,5 +1,6 @@
 import { FLUIDS } from '../data/fluids.js';
-import { fmt1, fmtSigned1 } from '../lib/format.js';
+import { fmt1, fmt2, fmtSigned1 } from '../lib/format.js';
+import { CALC_CURVES, CALC_DT_MAX, CALC_DT_MIN, CALC_K_MAX, CALC_K_MIN, CALC_N_MAX, CALC_N_MIN, CALC_T_DERIV_MAX, CALC_T_INT_MAX, CALC_T_INT_MIN } from '../simulation/calculus.js';
 import { ROCKET_PRESETS } from '../simulation/initial.js';
 import Tex from './Tex.jsx';
 
@@ -14,21 +15,161 @@ export function ScenarioControls({ sim, mOutEff }) {
     rocketM0, setRocketM0, rocketMDry, setRocketMDry,
     rocketMdot, setRocketMdot, rocketVe, setRocketVe,
     rocketFrame, setRocketFrame, applyRocketPreset,
+    calcSubMode, setCalcSubMode, calcCurve, setCalcCurve,
+    calcDt, setCalcDt, calcN, setCalcN, calcK, setCalcK, setCalcT, telemetry,
   } = sim;
+  const isCalcInt = calcSubMode === 'integral';
+  const calcTMin = isCalcInt ? CALC_T_INT_MIN : 0;
+  const calcTMax = isCalcInt ? CALC_T_INT_MAX : CALC_T_DERIV_MAX;
+  const calcTVal = Math.max(calcTMin, Math.min(calcTMax, telemetry?.calcT ?? 0));
 
   return (
     <div className="flex flex-col gap-3.5">
       <div className="text-[12px] text-inkMuted px-1">
-        {mode === 'rocket'
-          ? 'Parameter roket (1D vertikal ideal)'
-          : mode === 'jet'
-            ? (jetSubMode === 'elbow' ? 'Parameter belokan pipa (Momentum 2D)' : 'Parameter semburan jet (Momentum Flow)')
-            : mode === 'hydraulic'
-              ? 'Parameter pipa hidrolik'
-              : mode === 'moving'
-                ? 'Parameter silinder piston'
-                : 'Parameter aliran massa'}
+        {mode === 'calculus'
+          ? (isCalcInt ? 'Parameter kalkulus (Integral)' : 'Parameter kalkulus (Turunan)')
+          : mode === 'rocket'
+            ? 'Parameter roket (1D vertikal ideal)'
+            : mode === 'jet'
+              ? (jetSubMode === 'elbow' ? 'Parameter belokan pipa (Momentum 2D)' : 'Parameter semburan jet (Momentum Flow)')
+              : mode === 'hydraulic'
+                ? 'Parameter pipa hidrolik'
+                : mode === 'moving'
+                  ? 'Parameter silinder piston'
+                  : 'Parameter aliran massa'}
       </div>
+
+      {mode === 'calculus' && (
+        <>
+          <div className="grid grid-cols-2 gap-1.5 px-1">
+            <button
+              type="button"
+              aria-pressed={!isCalcInt}
+              onClick={() => setCalcSubMode('derivative')}
+              className={`surface-raised h-10 lg:h-8 px-2 text-[12px] ${!isCalcInt ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+            >Turunan</button>
+            <button
+              type="button"
+              aria-pressed={isCalcInt}
+              onClick={() => setCalcSubMode('integral')}
+              className={`surface-raised h-10 lg:h-8 px-2 text-[12px] ${isCalcInt ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+            >Integral</button>
+          </div>
+
+          <div className="flex flex-col gap-2 px-1">
+            <div className="text-[12px] text-inkMuted">Bentuk kurva contoh</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {Object.values(CALC_CURVES).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={calcCurve === c.id}
+                  onClick={() => setCalcCurve(c.id)}
+                  className={`surface-raised h-10 lg:h-7 px-1.5 text-[11.5px] ${calcCurve === c.id ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+                >{c.label}</button>
+              ))}
+            </div>
+            <div className="text-[11.5px] font-mono text-inkMuted leading-snug">
+              {CALC_CURVES[calcCurve]?.hint}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderCalcT" className="text-inkSecondary">
+                {isCalcInt ? <>Batas atas <Tex math="t" /></> : <>Waktu evaluasi <Tex math="t" /></>}
+              </label>
+              <span className="font-mono text-accent tabular-nums">{fmt1(calcTVal)} s</span>
+            </div>
+            <input
+              id="sliderCalcT"
+              type="range"
+              min={calcTMin}
+              max={calcTMax}
+              step="0.1"
+              value={calcTVal}
+              onChange={(e) => setCalcT(parseFloat(e.target.value))}
+            />
+          </div>
+
+          {!isCalcInt ? (
+            <div className="flex flex-col gap-1.5 px-1">
+              <div className="flex items-center justify-between text-[13px]">
+                <label htmlFor="sliderCalcDt" className="text-inkSecondary">Lebar langkah <Tex math="\Delta t" /></label>
+                <span className="font-mono text-amberTone tabular-nums">{fmt2(calcDt)} s</span>
+              </div>
+              <input
+                id="sliderCalcDt"
+                type="range"
+                min={CALC_DT_MIN}
+                max={CALC_DT_MAX}
+                step="0.05"
+                value={calcDt}
+                onChange={(e) => setCalcDt(parseFloat(e.target.value))}
+              />
+              <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                {[2.0, 0.5, 0.05].map((presetDt) => (
+                  <button
+                    key={presetDt}
+                    type="button"
+                    aria-pressed={Math.abs(calcDt - presetDt) < 0.01}
+                    onClick={() => setCalcDt(presetDt)}
+                    className={`btn-secondary h-10 lg:h-7 text-[11.5px] font-mono ${Math.abs(calcDt - presetDt) < 0.01 ? 'text-inkPrimary border-accent/50' : 'text-inkMuted'}`}
+                  >Δt={presetDt === 0.05 ? '0,05' : fmt1(presetDt)}</button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5 px-1">
+              <div className="flex items-center justify-between text-[13px]">
+                <label htmlFor="sliderCalcN" className="text-inkSecondary">Jumlah potongan <Tex math="N" /></label>
+                <span className="font-mono text-amberTone tabular-nums">{calcN} balok</span>
+              </div>
+              <input
+                id="sliderCalcN"
+                type="range"
+                min={CALC_N_MIN}
+                max={CALC_N_MAX}
+                step="1"
+                value={calcN}
+                onChange={(e) => setCalcN(parseInt(e.target.value, 10))}
+              />
+              <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                {[4, 12, 48].map((presetN) => (
+                  <button
+                    key={presetN}
+                    type="button"
+                    aria-pressed={calcN === presetN}
+                    onClick={() => setCalcN(presetN)}
+                    className={`btn-secondary h-10 lg:h-7 text-[11.5px] font-mono ${calcN === presetN ? 'text-inkPrimary border-accent/50' : 'text-inkMuted'}`}
+                  >N={presetN}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderCalcK" className="text-inkSecondary">Skala laju <Tex math="k" /></label>
+              <span className="font-mono text-pos tabular-nums">{fmt1(calcK)}×</span>
+            </div>
+            <input
+              id="sliderCalcK"
+              type="range"
+              min={CALC_K_MIN}
+              max={CALC_K_MAX}
+              step="0.1"
+              value={calcK}
+              onChange={(e) => setCalcK(parseFloat(e.target.value))}
+            />
+          </div>
+          <div className="text-[11.5px] font-mono text-inkMuted px-1 leading-snug">
+            {isCalcInt
+              ? 'Naikkan N agar luas balok mendekati kurva eksak'
+              : 'Kecilkan Δt → 0 agar garis sekan menempel di singgung'}
+          </div>
+        </>
+      )}
 
       {mode === 'jet' && (
         <div className="grid grid-cols-2 gap-1.5 px-1">
@@ -47,7 +188,7 @@ export function ScenarioControls({ sim, mOutEff }) {
         </div>
       )}
 
-      {mode !== 'rocket' && (
+      {mode !== 'rocket' && mode !== 'calculus' && (
         <div className="flex flex-col gap-1.5 px-1">
           <div className="flex items-center justify-between text-[13px]">
             <label htmlFor="sliderIn" className="text-inkSecondary">
@@ -374,7 +515,24 @@ export function FluidPicker({ fluid, setFluid, fluidObj }) {
 }
 
 export function LayerControls({ sim }) {
-  const { showCS, setShowCS, showParticles, setShowParticles, showLabels, setShowLabels, focus, setFocus } = sim;
+  const { mode, showCS, setShowCS, showParticles, setShowParticles, showLabels, setShowLabels, focus, setFocus } = sim;
+  if (mode === 'calculus') {
+    return (
+      <div className="flex flex-col gap-3 px-1 pt-3 border-t hairline">
+        <div className="text-[12px] text-inkMuted">Lapisan visual</div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showLabels}
+          onClick={() => setShowLabels((v) => !v)}
+          className="flex items-center justify-between gap-2 w-full text-left text-[13px] text-inkSecondary py-2 -my-2"
+        >
+          <span>Label grafik</span>
+          <span aria-hidden="true" className="toggle-btn" />
+        </button>
+      </div>
+    );
+  }
   const toggles = [
     { label: 'Batas Control Surface', checked: showCS, onToggle: () => setShowCS((v) => !v) },
     { label: 'Partikel aliran', checked: showParticles, onToggle: () => setShowParticles((v) => !v) },

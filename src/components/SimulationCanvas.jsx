@@ -9,16 +9,25 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
     <section className="canvas-shell flex flex-col">
       <div className="px-3 sm:px-4 h-11 border-b hairline flex items-center justify-between gap-2 bg-[#151517]">
         <div className="flex items-center gap-2 sm:gap-3 text-[12px] text-inkSecondary min-w-0">
-          <span className="font-mono text-inkMuted tabular-nums shrink-0">t = {fmt1(telemetry.time)} s</span>
+          <span className="font-mono text-inkMuted tabular-nums shrink-0">t = {fmt1(mode === 'calculus' ? telemetry.calcT : telemetry.time)} s</span>
           <span className="hidden sm:inline text-inkMuted">|</span>
-          <span className="hidden sm:inline">Arahkan kursor ke label atau bagian skema untuk keterangan</span>
-          <span className="sm:hidden text-inkMuted truncate">Ketuk label/skema untuk info</span>
+          <span className="hidden sm:inline">{mode === 'calculus' ? 'Arahkan kursor ke kurva, garis, atau tangki untuk keterangan' : 'Arahkan kursor ke label atau bagian skema untuk keterangan'}</span>
+          <span className="sm:hidden text-inkMuted truncate">{mode === 'calculus' ? 'Ketuk grafik' : 'Ketuk label/skema'}</span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-3.5 text-[12px] text-inkMuted shrink-0">
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 bg-accent/25 border border-accent/60 rounded-[2px]"></span>CV</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-accent"></span>CS</span>
-          {mode === 'jet' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Momentum</span>}
-          {mode === 'rocket' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Dorong</span>}
+          {mode === 'calculus' ? (
+            <>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-amberTone"></span><span className="hidden sm:inline">Aproksimasi</span><span className="sm:hidden">Aproks.</span></span>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[2px] border-accent"></span>Eksak</span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 bg-accent/25 border border-accent/60 rounded-[2px]"></span>CV</span>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-accent"></span>CS</span>
+              {mode === 'jet' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Momentum</span>}
+              {mode === 'rocket' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Dorong</span>}
+            </>
+          )}
         </div>
       </div>
       <div className="canvas-stage relative w-full h-[300px] sm:h-[400px]">

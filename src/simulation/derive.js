@@ -1,6 +1,7 @@
 // Nilai turunan untuk ditampilkan di UI (KPI, judul halaman, status rezim).
 import { CONCEPTS } from '../data/concepts.js';
 import { FLUIDS } from '../data/fluids.js';
+import { CALC_DEFAULTS, computeCalculusState } from './calculus.js';
 import { HYDRAULIC_DEFAULTS, JET_ELBOW_DEFAULTS, ROCKET_DEFAULTS } from './initial.js';
 
 export const GRAVITY = 9.81;
@@ -81,6 +82,11 @@ export function deriveScenario({
   rocketMDry = ROCKET_DEFAULTS.mDry,
   rocketMdot = ROCKET_DEFAULTS.mDot,
   rocketVe = ROCKET_DEFAULTS.ve,
+  calcSubMode = CALC_DEFAULTS.subMode,
+  calcCurve = CALC_DEFAULTS.curve,
+  calcDt = CALC_DEFAULTS.dt,
+  calcN = CALC_DEFAULTS.n,
+  calcK = CALC_DEFAULTS.k,
 }) {
   const hyd = computeHydraulicBalance({
     mIn,
@@ -117,13 +123,41 @@ export function deriveScenario({
   const rocketPropFrac = Math.max(0, Math.min(1, rocketPropRemain / rocketPropMax));
 
   const fluidObj = FLUIDS[fluid];
-  const concept = (mode === 'jet' && jetSubMode === 'elbow') ? CONCEPTS.elbow : CONCEPTS[mode];
+  const calc = computeCalculusState({
+    calcSubMode,
+    calcCurve,
+    calcT: telemetry.calcT,
+    calcDt,
+    calcN,
+    calcK,
+  });
+  const concept = mode === 'calculus'
+    ? (calcSubMode === 'integral' ? CONCEPTS.calculusInt : CONCEPTS.calculusDeriv)
+    : (mode === 'jet' && jetSubMode === 'elbow') ? CONCEPTS.elbow : CONCEPTS[mode];
   // Header + regime status
   let pageTitle = 'Tangki statis dan neraca massa';
   let pageSubtitle = 'Bandingkan ruang di dalam batas (Control Volume) dengan permukaan imajiner tempat fluida melintas (Control Surface)';
   let regimeDot = 'bg-pos', regimeLabel = 'Akumulasi · tak tunak';
 
-  if (mode === 'tank') {
+  if (mode === 'calculus') {
+    pageTitle = 'Kalkulus dari nol (Prasyarat)';
+    pageSubtitle = 'Pahami arti fisik turunan (laju sesaat dm/dt) dan integral (akumulasi luas ∫ ṁ dt) yang dipakai di seluruh simulasi Control Volume dan Momentum Flow';
+    if (calc.subMode === 'integral') {
+      regimeDot = calc.intErr < 0.25 ? 'bg-pos' : 'bg-amberTone';
+      regimeLabel = calc.intErr < 0.05
+        ? `Riemann ≈ eksak · N = ${calc.n}`
+        : `Aproksimasi luas · N = ${calc.n}`;
+    } else if (Math.abs(calc.tangent) < 0.15) {
+      regimeDot = 'bg-accent';
+      regimeLabel = 'Titik datar · dm/dt ≈ 0';
+    } else if (calc.tangent > 0) {
+      regimeDot = 'bg-pos';
+      regimeLabel = 'Kurva naik · dm/dt > 0';
+    } else {
+      regimeDot = 'bg-neg';
+      regimeLabel = 'Kurva turun · dm/dt < 0';
+    }
+  } else if (mode === 'tank') {
     if (Math.abs(rateEff) < 0.05) {
       regimeDot = 'bg-accent';
       regimeLabel = telemetry.overflowing ? 'Meluap · volume penuh' : telemetry.empty ? 'Kosong · tanpa aliran keluar' : 'Keadaan tunak · stabil';
@@ -193,7 +227,7 @@ export function deriveScenario({
 
   return {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta, sinTheta,
-    hyd, elbow,
+    hyd, elbow, calc,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketPropFrac,
     fluidObj, concept,

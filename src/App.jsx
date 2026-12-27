@@ -18,10 +18,11 @@ export default function App() {
     jetSubMode, elbowVIn, elbowVOut, elbowAngle,
     hydFrontBias, hydLeak, hydAirBubble,
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+    calcSubMode, calcCurve, calcDt, calcN, calcK,
   } = sim;
   const {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta,
-    hyd, elbow,
+    hyd, elbow, calc,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain,
     fluidObj, concept,
@@ -31,6 +32,7 @@ export default function App() {
     jetSubMode, elbowVIn, elbowVOut, elbowAngle,
     hydFrontBias, hydLeak, hydAirBubble,
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+    calcSubMode, calcCurve, calcDt, calcN, calcK,
   });
 
   // Di mobile, pindah skenario lewat tab atas selalu membawa pengguna kembali ke kanvas.
@@ -74,6 +76,7 @@ export default function App() {
           jetAngle={jetAngle}
           jetSubMode={jetSubMode}
           elbow={elbow}
+          calc={calc}
           hyd={hyd}
           hydLeak={hydLeak}
           hydAirBubble={hydAirBubble}
@@ -104,7 +107,7 @@ export default function App() {
 
         {/* Chart + Live KaTeX Equation */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4">
-          <HistoryChart mode={mode} jetSubMode={jetSubMode} chartCanvasRef={sim.chartCanvasRef} />
+          <HistoryChart mode={mode} jetSubMode={jetSubMode} calcSubMode={calcSubMode} chartCanvasRef={sim.chartCanvasRef} />
           <EquationPanel
             mode={mode}
             mIn={mIn}
@@ -122,6 +125,7 @@ export default function App() {
             elbowVIn={elbowVIn}
             elbowVOut={elbowVOut}
             elbowAngle={elbowAngle}
+            calc={calc}
             hydBoundary={sim.hydBoundary}
             hyd={hyd}
             hydLeak={hydLeak}

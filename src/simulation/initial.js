@@ -1,4 +1,6 @@
 // Nilai awal untuk state simulasi, partikel, riwayat grafik, dan telemetry.
+import { CALC_DEFAULTS } from './calculus.js';
+
 export const HISTORY_LENGTH = 40;
 
 export const HYDRAULIC_DEFAULTS = {
@@ -45,6 +47,7 @@ export const INITIAL_TELEMETRY = {
   rocketBurnout: false,
   hydBubbleMass: 0.0,
   hydBubbleRate: 0.0,
+  calcT: CALC_DEFAULTS.t,
 };
 
 // State mutable yang dibaca loop 60fps lewat ref (tidak memicu re-render).
@@ -67,6 +70,12 @@ export function createSimState() {
     rocketFrame: ROCKET_DEFAULTS.frame,
     rocketMass: ROCKET_DEFAULTS.m0, rocketVel: 0.0, rocketAlt: 0.0,
     rocketScroll: 0.0, rocketBurnTime: 0.0, rocketBurnout: false,
+    calcSubMode: CALC_DEFAULTS.subMode,
+    calcCurve: CALC_DEFAULTS.curve,
+    calcT: CALC_DEFAULTS.t,
+    calcDt: CALC_DEFAULTS.dt,
+    calcN: CALC_DEFAULTS.n,
+    calcK: CALC_DEFAULTS.k,
     fluid: 'water', showCS: true, showParticles: true, showLabels: true, focus: 'both',
     hoverTarget: null, hoverId: null, overflowing: false, empty: false, chartTickAccum: 0,
     csRect: { x: 0, y: 0, w: 0, h: 0 },

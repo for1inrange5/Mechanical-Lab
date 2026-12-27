@@ -47,12 +47,51 @@ export function createHistoryChart(canvas, history) {
 }
 
 // Ganti label dataset, warna, dan rentang sumbu Y sesuai skenario aktif.
-export function applyChartMode(chart, mode, jetSubMode = 'plate') {
+export function applyChartMode(chart, mode, jetSubMode = 'plate', calcSubMode = 'derivative') {
   const ds = chart.data.datasets;
   const y = chart.options.scales.y;
   const y1 = chart.options.scales.y1;
 
-  if (mode === 'rocket') {
+  if (mode === 'calculus' && calcSubMode === 'integral') {
+    ds[0].label = 'Riemann Σ (kg)';
+    ds[0].borderColor = '#d99b26';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'Eksak ∫ (kg)';
+    ds[1].borderColor = '#38bdf8';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'Laju ṁ(t) (kg/s)';
+    ds[2].borderColor = '#4cc38a';
+    ds[2].backgroundColor = 'rgba(76, 195, 138, 0.08)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y1';
+    y.suggestedMin = -25;
+    y.suggestedMax = 45;
+    y.title.display = true;
+    y.title.text = 'Akumulasi Δm (kg)';
+    y1.display = true;
+    y1.suggestedMin = -16;
+    y1.suggestedMax = 16;
+    y1.title.display = true;
+    y1.title.text = 'Laju ṁ(t) (kg/s)';
+  } else if (mode === 'calculus') {
+    ds[0].label = 'Δm/Δt sekan (kg/s)';
+    ds[0].borderColor = '#d99b26';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'dm/dt sesaat (kg/s)';
+    ds[1].borderColor = '#38bdf8';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'Galat |sekan − sesaat| (kg/s)';
+    ds[2].borderColor = '#e5484d';
+    ds[2].backgroundColor = 'rgba(229, 72, 77, 0.08)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y';
+    y.suggestedMin = -14;
+    y.suggestedMax = 14;
+    y.title.display = true;
+    y.title.text = 'Laju (kg/s)';
+    y1.display = false;
+    y1.title.display = false;
+  } else if (mode === 'rocket') {
     ds[0].label = 'F_thrust (N)';
     ds[0].borderColor = '#d99b26';
     ds[0].yAxisID = 'y';

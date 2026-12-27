@@ -263,21 +263,21 @@ input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid #38
   }
 }
 
-/* Layar <= 460px: 5 tab skenario muat dalam satu baris tanpa terpotong atau gulir horizontal. */
+/* Layar <= 460px: 6 tab skenario muat dalam satu baris tanpa terpotong atau gulir horizontal. */
 @media (max-width: 460px) {
   .scenario-chips {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 3px;
     overflow: visible;
   }
   .scenario-chips .mode-tab {
     width: 100%;
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-left: 2px;
+    padding-right: 2px;
     gap: 0;
     justify-content: center;
-    font-size: 11.5px;
+    font-size: 11px;
   }
   .scenario-chips .mode-tab svg {
     display: none;
@@ -286,11 +286,11 @@ input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid #38
 
 @media (max-width: 359px) {
   .scenario-chips {
-    gap: 3px;
+    gap: 2px;
   }
   .scenario-chips .mode-tab {
-    padding-left: 2px;
-    padding-right: 2px;
-    font-size: 10.5px;
+    padding-left: 1px;
+    padding-right: 1px;
+    font-size: 10px;
   }
 }

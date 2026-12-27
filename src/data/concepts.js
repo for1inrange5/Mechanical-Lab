@@ -1,5 +1,55 @@
 // Materi inti (kartu konsep) untuk setiap skenario.
 export const CONCEPTS = {
+  calculusDeriv: {
+    heading: 'Materi inti: Turunan dari nol (Laju perubahan sesaat)',
+    intro: 'Sebelum membaca rumus dm/dt, dV/dt, atau ṁ di skenario 1–5, pahami satu ide sederhana: turunan adalah seberapa cepat sesuatu berubah tepat pada satu titik waktu.',
+    badge: 'Prasyarat 0 / 5 · Turunan',
+    cards: [
+      {
+        title: '1. Dari rata-rata ke sesaat',
+        tex: '\\frac{dm}{dt} = \\lim_{\\Delta t \\to 0} \\frac{m(t + \\Delta t) - m(t)}{\\Delta t}',
+        color: 'text-accent',
+        body: 'Jika Δt masih lebar, kamu hanya mengukur laju rata-rata (garis sekan). Perkecil Δt mendekati nol sampai garis sekan menempel pada kurva menjadi garis singgung — itulah turunan.',
+      },
+      {
+        title: '2. Notasi titik (dot) & arti tanda',
+        tex: '\\dot{m} \\equiv \\frac{dm}{dt}, \\quad \\dot{P} \\equiv \\frac{dP}{dt}',
+        color: 'text-amberTone',
+        body: 'Di teknik mesin, titik di atas huruf artinya "turunan terhadap waktu". Tanda + berarti bertambah (mengisi), 0 berarti datar (tunak/puncak), dan − berarti berkurang (menguras).',
+      },
+      {
+        title: '3. Dipakai di skenario 1–5',
+        tex: 'v_p = \\frac{dx}{dt}, \\quad a = \\frac{dv}{dt}, \\quad F = \\frac{dP}{dt}',
+        color: 'text-pos',
+        body: 'Tangki memakai dm/dt (laju simpan massa), hidrolik memakai d(ρV)/dt, piston memakai dV/dt = A_p·v_p, sedangkan jet dan roket memakai perubahan momentum dP/dt sebagai gaya.',
+      },
+    ],
+  },
+  calculusInt: {
+    heading: 'Materi inti: Integral dari nol (Akumulasi total)',
+    intro: 'Jika laju aliran ṁ(t) berubah setiap saat, kita tidak cukup mengalikan laju × waktu. Integral menjumlahkan potongan-potongan tipis menjadi perubahan total.',
+    badge: 'Prasyarat 0 / 5 · Integral',
+    cards: [
+      {
+        title: '1. Potongan tipis (Riemann) → luas',
+        tex: '\\int_0^t \\dot{m}(\\tau)\\,d\\tau = \\lim_{N \\to \\infty} \\sum_{i=0}^{N-1} \\dot{m}(t_i)\\,\\Delta t',
+        color: 'text-amberTone',
+        body: 'Bagi waktu menjadi N persegi panjang selebar Δt = t/N. Makin besar N, tangga balok makin rapat mengikuti kurva dan jumlah luasnya mendekati nilai eksak.',
+      },
+      {
+        title: '2. Luas bertanda & potongan volume',
+        tex: 'm_{\\text{CV}} = \\int_{\\text{CV}} \\rho\\,dV',
+        color: 'text-accent',
+        body: 'Luas di atas sumbu nol bernilai + (menambah isi tangki), di bawah nol bernilai − (menguras isi tangki). Ide yang sama dipakai untuk menjumlahkan massa dari potongan volume kecil dV.',
+      },
+      {
+        title: '3. Turunan ↔ Integral saling balik',
+        tex: 'm(t) = m_0 + \\int_0^t \\dot{m}(\\tau)\\,d\\tau \\iff \\frac{dm}{dt} = \\dot{m}(t)',
+        color: 'text-pos',
+        body: 'Teorema Dasar Kalkulus menghubungkan keduanya: turunan mengubah grafik massa menjadi laju, integral mengubah grafik laju kembali menjadi total perubahan massa — persis seperti loop simulasi ini.',
+      },
+    ],
+  },
   tank: {
     heading: 'Materi inti: Tangki statis (Fixed Control Volume)',
     intro: 'Pada Control Volume tetap, batas imajiner (CS) tidak bergerak sehingga perubahan massa hanya ditentukan oleh selisih aliran masuk dan keluar.',
