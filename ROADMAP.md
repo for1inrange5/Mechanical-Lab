@@ -40,6 +40,7 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
 
 - [ ] **0.5 Perbaiki shortcut keyboard**
   - Handler global `Space`/`R` hanya aktif bila target bukan elemen interaktif (`button`, `input`, `select`, `textarea`, `[role="switch"]`, `[role="tab"]`, `contenteditable`).
+  - *Catatan:* perbaikan runtime sudah diterapkan (Space/R tidak membajak kontrol interaktif dan mengabaikan modifier Ctrl/Meta/Alt); tinggal test/e2e permanen dari 0.3 untuk dicentang.
   - *Kriteria:* saat fokus di switch/tombol, `Space` mengaktifkan kontrol tersebut (bukan pause); saat fokus di body/canvas, `Space` pause/lanjut; `R` mereset hanya saat tidak berada di kontrol input; ada test/e2e untuk keduanya.
 
 - [ ] **0.6 Aksesibilitas dasar**
@@ -84,8 +85,12 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
   - *Kriteria:* error yang dilempar komponen anak tertangkap dan UI fallback tampil; ada test untuk fallback `Tex`.
 
 - [x] **1.6 Mobile lebih ringkas**
-  - *Selesai:* pada <1024px sidebar diganti bar atas sticky (brand, Jeda/Ulang, 4 tab skenario) dan panel kontrol inline di bawah kanvas; kanvas sticky selama panel kontrol digulir. Target sentuh diperbesar (slider 36px/thumb 22px, switch 42×24 dengan baris 40px, tombol 40px), inspeksi CV/CS via hover (mouse) atau ketuk (sentuh).
+  - *Selesai:* pada <1024px sidebar diganti bar atas sticky (brand, Jeda/Ulang, 4 tab skenario) dan panel kontrol inline di bawah kanvas; kanvas sticky selama panel kontrol digulir. Target sentuh diperbesar (slider 36px/thumb 22px, switch 42×24 dengan baris 40px, tombol 40px), inspeksi label/anotasi via hover (mouse) atau ketuk (sentuh).
   - *Kriteria:* pada 390×844, canvas terlihat tanpa harus melewati seluruh sidebar; tetap tanpa overflow horizontal; perilaku desktop tidak berubah.
+
+- [x] **1.7 Inspeksi semua anotasi kanvas**
+  - *Selesai:* label, tag besaran, dan bagian skema pada keempat skenario (CV/CS, Master, Kaliper, kepala piston, dinding silinder, flensa nosel, batas bergerak, dinding padat, `m_in`/`m_out`, `v_p`, `P_in`/`P_out`, `F_reaksi`, dll.) punya hotspot, sorotan visual saat diinspeksi, dan teks penjelasan; desktop via hover, mobile via ketuk; tooltip otomatis diperbarui bila batas CS/toggle berubah saat kursor diam; ketuk area kosong atau di luar kanvas menutup tooltip. Penempatan label dirapikan di desktop dan kanvas sempit (320/360/390px) agar tidak bertumpuk atau terpotong.
+  - *Kriteria:* semua target dapat diinspeksi tanpa mengubah perilaku CV/CS lama; teks sesuai konsep fisika; 0 console error.
 
 ---
 

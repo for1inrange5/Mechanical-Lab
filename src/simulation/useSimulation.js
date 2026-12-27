@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmt1 } from '../lib/format.js';
 import { applyChartMode, createHistoryChart } from './chart.js';
 import { drawGrid } from './draw.js';
+import { resolveInspect } from './inspect.js';
 import { createHistory, createParticles, createSimState, HISTORY_LENGTH, INITIAL_TELEMETRY } from './initial.js';
 import { stepPhysics } from './physics.js';
 import { drawScene } from './scenes.js';
@@ -42,6 +43,43 @@ export function useSimulation() {
   const canvasRef = useRef(null);
   const chartCanvasRef = useRef(null);
   const chartObjRef = useRef(null);
+  const hoverKeyRef = useRef(null);
+  const lastPointerRef = useRef(null);
+
+  const clearInspect = useCallback(() => {
+    hoverKeyRef.current = null;
+    lastPointerRef.current = null;
+    simRef.current.hoverTarget = null;
+    simRef.current.hoverId = null;
+    setInspectInfo(null);
+  }, []);
+
+  const applyInspectAt = useCallback((clientX, clientY) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const s = simRef.current;
+    const mx = (clientX - rect.left) * ((s.viewW || rect.width) / rect.width);
+    const my = (clientY - rect.top) * ((s.viewH || rect.height) / rect.height);
+    const hit = resolveInspect(s, mx, my);
+    const nextId = hit ? hit.id : null;
+    const nextKey = hit ? `${hit.id}|${hit.title}|${hit.body}` : null;
+    if (hoverKeyRef.current === nextKey) return;
+    hoverKeyRef.current = nextKey;
+    s.hoverId = nextId;
+    s.hoverTarget = hit ? (hit.highlight || hit.id) : null;
+    setInspectInfo(hit ? { title: hit.title, body: hit.body } : null);
+  }, []);
+
+  // Ketuk/klik di luar kanvas juga menutup tooltip inspeksi.
+  useEffect(() => {
+    const onDocPointerDown = (e) => {
+      if (!canvasRef.current?.contains(e.target)) clearInspect();
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    return () => document.removeEventListener('pointerdown', onDocPointerDown);
+  }, [clearInspect]);
 
   // Mirror React controls into mutable simRef for 60fps loop
   useEffect(() => {
@@ -71,8 +109,8 @@ export function useSimulation() {
   const switchScenario = useCallback((nextMode) => {
     setMode(nextMode);
     const s = simRef.current;
-    s.overflowing = false; s.empty = false; s.hoverTarget = null;
-    setInspectInfo(null);
+    s.overflowing = false; s.empty = false;
+    clearInspect();
     if (nextMode === 'tank') {
       s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vIn, vOut);
     } else if (nextMode === 'hydraulic') {
@@ -83,28 +121,50 @@ export function useSimulation() {
     } else {
       setMIn(5.0); setVIn(2.0); setVOut(8.0); seedHistory('nozzle', 5.0, 5.0, 2.0, 8.0);
     }
-  }, [seedHistory, vIn, vOut]);
+  }, [clearInspect, seedHistory, vIn, vOut]);
 
   const handleReset = useCallback(() => {
     const s = simRef.current;
     s.time = 0; s.overflowing = false; s.empty = false; s.chartTickAccum = 0;
-    s.hoverTarget = null; setInspectInfo(null);
+    clearInspect();
     if (mode === 'tank') { s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vIn, vOut); }
     else if (mode === 'hydraulic') { s.mStored = 18.0; setMIn(6.0); seedHistory('hydraulic', 6.0, 6.0, vIn, vOut); }
     else if (mode === 'moving') { s.mStored = 32.0; s.pistonPos = 0.45; setMIn(5.0); setMOut(5.0); setPistonVel(0.4); seedHistory('moving', 5.0, 5.0, vIn, vOut); }
     else { setMIn(5.0); setVIn(2.0); setVOut(8.0); seedHistory('nozzle', 5.0, 5.0, 2.0, 8.0); }
-  }, [mode, seedHistory, vIn, vOut]);
+  }, [clearInspect, mode, seedHistory, vIn, vOut]);
 
-  // Keyboard shortcuts (Space, R)
+  // Keyboard shortcuts (Space, R) — jangan membajak kontrol interaktif atau shortcut browser.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
-      if (e.code === 'Space') { e.preventDefault(); setRunning((r) => !r); }
-      else if (e.key === 'r' || e.key === 'R') handleReset();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      const isEditable = target instanceof Element && Boolean(
+        target.closest('input, select, textarea, [contenteditable="true"], [contenteditable=""]')
+      );
+      if (e.code === 'Space') {
+        const isInteractive = target instanceof Element && (
+          isEditable || Boolean(target.closest('button, a[href], [role="switch"], [role="tab"]'))
+        );
+        if (isInteractive) return;
+        e.preventDefault();
+        setRunning((r) => !r);
+      } else if ((e.key === 'r' || e.key === 'R') && !isEditable) {
+        handleReset();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [handleReset]);
+
+  // Segarkan tooltip jika kontrol berubah saat kursor diam di atas komponen (mis. batas CS / toggle label).
+  useEffect(() => {
+    if (!lastPointerRef.current) return;
+    const raf = requestAnimationFrame(() => {
+      if (!lastPointerRef.current) return;
+      applyInspectAt(lastPointerRef.current.clientX, lastPointerRef.current.clientY);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [applyInspectAt, mode, hydBoundary, showCS, showLabels, mIn, mOut, telemetry.empty, telemetry.overflowing]);
 
   // Initialize Chart.js once
   useEffect(() => {
@@ -132,6 +192,8 @@ export function useSimulation() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       viewW = Math.max(280, rect.width);
       viewH = Math.max(260, rect.height);
+      simRef.current.viewW = viewW;
+      simRef.current.viewH = viewH;
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -176,44 +238,15 @@ export function useSimulation() {
     return () => { cancelAnimationFrame(rafId); window.removeEventListener('resize', resize); };
   }, []);
 
-  // Hover detection on canvas
+  // Inspeksi anotasi kanvas: cari hotspot dari drawScene terakhir (klik/hover/tap).
   const onCanvasMove = useCallback((e) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const b = simRef.current.csRect, pad = 12;
-    const nearEdge =
-      ((Math.abs(mx - b.x) < pad || Math.abs(mx - (b.x + b.w)) < pad) && my >= b.y - pad && my <= b.y + b.h + pad) ||
-      ((Math.abs(my - b.y) < pad || Math.abs(my - (b.y + b.h)) < pad) && mx >= b.x - pad && mx <= b.x + b.w + pad);
-    const inside = mx > b.x + pad && mx < b.x + b.w - pad && my > b.y + pad && my < b.y + b.h - pad;
-
-    if (nearEdge && showCS) {
-      simRef.current.hoverTarget = 'cs';
-      setInspectInfo({
-        title: 'Control Surface (CS)',
-        body: mode === 'nozzle'
-          ? 'Batas imajiner yang membungkus nosel tempat kita mengukur momentum masuk dan keluar.'
-          : 'Permukaan tertutup imajiner yang membungkus CV untuk memantau aliran massa.',
-      });
-    } else if (inside) {
-      simRef.current.hoverTarget = 'cv';
-      setInspectInfo({
-        title: 'Control Volume (CV)',
-        body: mode === 'nozzle'
-          ? 'Ruang di dalam nosel yang mempercepat fluida dari kecepatan masuk ke kecepatan jet.'
-          : 'Wilayah ruang tempat kita menghitung massa tersimpan dan laju perubahannya.',
-      });
-    } else {
-      simRef.current.hoverTarget = null;
-      setInspectInfo(null);
-    }
-  }, [mode, showCS]);
+    lastPointerRef.current = { clientX: e.clientX, clientY: e.clientY };
+    applyInspectAt(e.clientX, e.clientY);
+  }, [applyInspectAt]);
 
   const onCanvasLeave = useCallback(() => {
-    simRef.current.hoverTarget = null;
-    setInspectInfo(null);
-  }, []);
+    clearInspect();
+  }, [clearInspect]);
 
   return {
     mode, running, setRunning,

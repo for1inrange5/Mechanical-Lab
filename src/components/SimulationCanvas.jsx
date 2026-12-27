@@ -11,8 +11,8 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
         <div className="flex items-center gap-2 sm:gap-3 text-[12px] text-inkSecondary min-w-0">
           <span className="font-mono text-inkMuted tabular-nums shrink-0">t = {fmt1(telemetry.time)} s</span>
           <span className="hidden sm:inline text-inkMuted">|</span>
-          <span className="hidden sm:inline">Arahkan kursor ke batas putus-putus untuk inspeksi CS vs CV</span>
-          <span className="sm:hidden text-inkMuted truncate">Ketuk CV/CS untuk inspeksi</span>
+          <span className="hidden sm:inline">Arahkan kursor ke label atau bagian skema untuk keterangan</span>
+          <span className="sm:hidden text-inkMuted truncate">Ketuk label/skema untuk info</span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-3.5 text-[12px] text-inkMuted shrink-0">
           <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 bg-accent/25 border border-accent/60 rounded-[2px]"></span>CV</span>
@@ -27,10 +27,10 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
           onPointerDown={onCanvasMove}
           onPointerLeave={handlePointerLeave}
           onPointerCancel={onCanvasLeave}
-          className="w-full h-full block touch-manipulation"
+          className={`w-full h-full block touch-manipulation ${inspectInfo ? 'cursor-help' : ''}`}
         />
         {inspectInfo && (
-          <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-auto sm:max-w-[340px] bg-bgDeep/95 border hairline rounded-[8px] px-3 py-2 text-[12px] text-inkSecondary pointer-events-none">
+          <div role="status" aria-live="polite" className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-auto sm:max-w-[340px] bg-bgDeep/95 border hairline rounded-[8px] px-3 py-2 text-[12px] leading-snug text-inkSecondary pointer-events-none">
             <div className="font-medium text-inkPrimary mb-0.5">{inspectInfo.title}</div>
             <div>{inspectInfo.body}</div>
           </div>

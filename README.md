@@ -13,12 +13,14 @@ Setiap konsep dipisahkan ke dalam skenario independen dengan kontrol, metrik, gr
 3. **Piston Bergerak (Moving CV)** — Visualisasi batas CS atas yang ikut bergerak mengikuti kepala piston sehingga volume $V(t)$ berubah terhadap waktu, beserta konsep kecepatan relatif $\vec{v}_{\text{rel}} = \vec{v} - \vec{v}_{\text{CS}}$.
 4. **Nosel Penyempit (Momentum Flow)** — Simulasi aliran momentum konvektif ($\dot{\vec{P}} = \dot{m}\vec{v}$) pada nosel dengan dudukan penahan, partikel jet yang dipercepat, vektor gaya reaksi $F_{\text{reaksi}}$, serta preset **Selang**, **Nosel jet**, dan **Roket**.
 
+Semua anotasi penting di kanvas — label CV/CS, keterangan komponen (Master, Kaliper, kepala piston, dinding silinder, flensa nosel, dinding padat, batas bergerak, dudukan nosel), dan tag besaran (`m_in`, `m_out`, `v_p`, `P_in`, `P_out`, `F_reaksi`, dll.) — menampilkan sorotan tipis dan penjelasan singkat saat diarahkan kursor (desktop) atau diketuk (sentuh).
+
 ## Teknologi yang Digunakan
 
 - **React 18** (`react`, `react-dom`) — komponen UI modular berbasis JSX di bawah `src/`, state dikelola dengan hooks (`useState`, `useRef`, `useEffect`, `useCallback`).
 - **Vite 7** — dev server dengan HMR dan build produksi ter-minifikasi.
 - **Tailwind CSS 3** — tema kustom (`tailwind.config.js`): palet graphite, aksen biru/amber, tipografi IBM Plex.
-- **HTML5 High-DPI Canvas 2D API** — animasi partikel aliran 60 fps, visualisasi batas CV/CS, vektor gaya/momentum, dan rendering notasi matematika ber-overdot ($\dot{m}, \dot{P}$).
+- **HTML5 High-DPI Canvas 2D API** — animasi partikel aliran 60 fps, visualisasi batas CV/CS, vektor gaya/momentum, hotspot inspeksi label/skema, dan rendering notasi matematika ber-overdot ($\dot{m}, \dot{P}$).
 - **KaTeX 0.16** — rendering persamaan LaTeX real-time dengan fallback HTML/CSS otomatis.
 - **Chart.js 4** — grafik riwayat 20 detik terakhir untuk neraca massa (kg/s) maupun aliran momentum (Newton).
 - **Lucide React** — ikon garis seragam.
@@ -63,7 +65,7 @@ Mechanical-Lab/
    │  ├─ ScenarioTabs.jsx        # Tab skenario (stacked desktop / chips mobile)
    │  ├─ PlaybackButtons.jsx     # Tombol Jeda/Lanjut + Ulang
    │  ├─ KpiStrip.jsx            # Empat kartu metrik utama
-   │  ├─ SimulationCanvas.jsx    # Panggung canvas + tooltip inspeksi CV/CS
+   │  ├─ SimulationCanvas.jsx    # Panggung canvas + tooltip inspeksi semua label/anotasi
    │  ├─ HistoryChart.jsx        # Kartu grafik riwayat (Chart.js)
    │  ├─ EquationPanel.jsx       # Persamaan aktif + substitusi nilai
    │  ├─ ConceptCards.jsx        # Kartu materi inti per skenario
@@ -80,8 +82,9 @@ Mechanical-Lab/
    └─ simulation/
       ├─ useSimulation.js        # State, efek, loop 60fps, aksi skenario, keyboard
       ├─ physics.js              # Langkah fisika per frame (neraca massa, partikel)
-      ├─ scenes.js               # Adegan canvas tiap skenario
+      ├─ scenes.js               # Adegan canvas tiap skenario + pendaftaran hotspot
       ├─ draw.js                 # Primitif gambar: grid, panah, tag, kotak CS
+      ├─ inspect.js              # Teks keterangan & hit-testing hotspot anotasi kanvas
       ├─ chart.js                # Konfigurasi Chart.js per mode
       ├─ derive.js               # Nilai turunan untuk KPI, judul, status rezim
       └─ initial.js              # State awal simulasi, partikel, riwayat grafik

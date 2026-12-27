@@ -30,7 +30,7 @@ export function drawArrow(ctx, x1, y1, x2, y2, color, width = 2) {
 }
 
 export function drawMathTag(ctx, showLabels, x, y, sym, sub, dot, rest, color, align = 'center') {
-  if (!showLabels) return;
+  if (!showLabels) return null;
   ctx.save();
   const mainFont = '500 11.5px "IBM Plex Mono", monospace';
   const subFont = '400 8.5px "IBM Plex Mono", monospace';
@@ -56,10 +56,11 @@ export function drawMathTag(ctx, showLabels, x, y, sym, sub, dot, rest, color, a
   if (sub) { ctx.font = subFont; ctx.fillText(sub, cx, midY + 2.8); cx += subW; }
   if (rest) { ctx.font = restFont; ctx.fillStyle = '#ededed'; ctx.fillText(rest, cx, midY); }
   ctx.restore();
+  return { x: rx, y: ry, w: boxW, h: boxH };
 }
 
 export function drawTag(ctx, showLabels, x, y, text, color, align = 'left') {
-  if (!showLabels) return;
+  if (!showLabels) return null;
   ctx.save();
   ctx.font = '400 11px "IBM Plex Mono", monospace';
   ctx.textAlign = align; ctx.textBaseline = 'middle';
@@ -74,11 +75,25 @@ export function drawTag(ctx, showLabels, x, y, text, color, align = 'left') {
   ctx.fillStyle = color;
   ctx.fillText(text, x + (align === 'left' ? padX : align === 'right' ? -padX : 0), y);
   ctx.restore();
+  return { x: rx, y: ry, w: boxW, h: boxH };
 }
 
-export function drawCSBox(ctx, s, x, y, w, h, label, movingTop = false) {
+export function drawCSBox(ctx, s, x, y, w, h, label, movingTop = false, opts = {}) {
+  const {
+    labelLift = 0,
+    movingLabel = 'batas bergerak (padat)',
+    csBelow = false,
+    csBelowY = null,
+    csAlign = 'left',
+    movingY = null,
+    movingAlign = 'right',
+    movingX = null,
+    labelPill = false,
+  } = typeof opts === 'number' ? { labelLift: opts } : opts;
+  const viewW = s.viewW || 800;
   s.csRect = { x, y, w, h };
-  if (!s.showCS) return;
+  const labels = { csLabel: null, movingLabel: null };
+  if (!s.showCS) return labels;
   const isHi = s.focus === 'cs' || s.hoverTarget === 'cs';
   const alpha = s.focus === 'cv' ? 0.25 : isHi ? 1.0 : 0.85;
   ctx.save();
@@ -95,14 +110,56 @@ export function drawCSBox(ctx, s, x, y, w, h, label, movingTop = false) {
   }
   if (s.showLabels) {
     ctx.font = '500 11px "IBM Plex Mono", monospace';
-    ctx.fillStyle = '#38bdf8';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(label, x + 12, y - 6);
-    if (movingTop) {
-      ctx.textAlign = 'right'; ctx.fillStyle = '#d99b26';
-      ctx.fillText('batas bergerak (padat)', x + w - 12, y - 6);
+    const csW = ctx.measureText(label).width;
+    const mW = movingTop ? ctx.measureText(movingLabel).width : 0;
+    const clampLeft = (lx, lw) => Math.max(8, Math.min(viewW - lw - 8, lx));
+    const drawInlineLabel = (text, color, lx, baseY, tw) => {
+      if (labelPill) {
+        ctx.fillStyle = 'rgba(15, 15, 16, 0.88)';
+        ctx.fillRect(lx - 4, baseY - 13, tw + 8, 15);
+      }
       ctx.textAlign = 'left';
+      ctx.fillStyle = color;
+      ctx.fillText(text, lx, baseY);
+      return { x: lx, y: baseY - 13, w: tw, h: 14 };
+    };
+    // Jika dua label tidak muat dalam satu baris (mis. kanvas sempit), susun vertikal agar tidak tumpang tindih.
+    const autoStack = movingTop && !csBelow && movingY === null && 12 + csW + 16 + mW + 12 > w;
+    const csBase = csBelow
+      ? (csBelowY ?? y + h + 20)
+      : (autoStack ? y - 22 : y - 6) - labelLift;
+    const rawCsX = csAlign === 'center' ? x + (w - csW) / 2 : csAlign === 'right' ? x + w - 12 - csW : x + 12;
+    const csX = clampLeft(rawCsX, csW);
+    labels.csLabel = drawInlineLabel(label, '#38bdf8', csX, csBase, csW);
+    if (movingTop) {
+      const mBase = movingY ?? y - 6;
+      const rawMX = movingX !== null
+        ? (movingAlign === 'center' ? movingX - mW / 2 : movingAlign === 'right' ? movingX - mW : movingX)
+        : autoStack ? x + 12 : x + w - 12 - mW;
+      const mX = clampLeft(rawMX, mW);
+      labels.movingLabel = drawInlineLabel(movingLabel, '#d99b26', mX, mBase, mW);
     }
   }
   ctx.restore();
+  return labels;
+}
+
+// Gambar teks ber-overdot (mis. ṁ = 5,0 kg/s) tanpa kotak tag berat.
+export function drawDottedText(ctx, prefix, rest, x, baselineY, color = '#a1a1a6') {
+  ctx.save();
+  ctx.font = '400 11px "IBM Plex Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const pw = ctx.measureText(prefix).width;
+  const rw = ctx.measureText(rest).width;
+  const total = pw + rw;
+  const sx = x - total / 2;
+  ctx.fillStyle = color;
+  ctx.fillText(prefix + rest, sx, baselineY);
+  ctx.beginPath();
+  ctx.arc(sx + pw * 0.5, baselineY - 10, 1.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  return { x: sx, y: baselineY - 12, w: total, h: 14 };
 }

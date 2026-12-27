@@ -15,8 +15,9 @@ export function createSimState() {
     mode: 'tank', running: true, time: 0, mIn: 6.0, mOut: 4.0, vIn: 2.0, vOut: 8.0,
     mStored: 45.0, mMax: 100.0, pistonPos: 0.45, pistonVel: 0.4, hydBoundary: 'pipe',
     fluid: 'water', showCS: true, showParticles: true, showLabels: true, focus: 'both',
-    hoverTarget: null, overflowing: false, empty: false, chartTickAccum: 0,
+    hoverTarget: null, hoverId: null, overflowing: false, empty: false, chartTickAccum: 0,
     csRect: { x: 0, y: 0, w: 0, h: 0 },
+    viewW: 800, viewH: 380, hotspots: [],
   };
 }
 

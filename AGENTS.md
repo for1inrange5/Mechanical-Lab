@@ -21,15 +21,15 @@ Per Des 2026 (setelah item ROADMAP 1.6) — **fondasi sudah kuat, belum selesai 
 
 **Sudah kuat**
 - Migrasi penuh dari satu file `index.html` (CDN) ke **React 18 + Vite 7 + Tailwind CSS 3** (config file) dengan dependency npm: KaTeX, Chart.js, lucide-react.
-- Empat skenario berfungsi: Tangki statis, Pipa rem hidrolik, Piston bergerak, Nosel. Canvas 60fps, grafik riwayat 20 detik, persamaan KaTeX real-time, tooltip CV/CS via hover/tap, shortcut `Space`/`R`.
-- Mobile (<1024px): bar atas sticky berisi brand, Jeda/Ulang, dan 4 tab skenario; panel kontrol inline berada di bawah kanvas; kanvas sticky saat pengguna menggulir panel kontrol. Pada 390×844 (juga 360×800) kanvas terlihat penuh di layar awal tanpa overflow horizontal. Target sentuh diperbesar (slider 36px/thumb 22px, switch 42×24, tombol 40px).
+- Empat skenario berfungsi: Tangki statis, Pipa rem hidrolik, Piston bergerak, Nosel. Canvas 60fps, grafik riwayat 20 detik, persamaan KaTeX real-time, tooltip penjelasan + highlight hover untuk semua label/anotasi dan komponen kanvas (CV/CS, Master, Kaliper, kepala piston, dinding silinder, flensa nosel, `m_in`, `v_p`, `P_in`, `F_reaksi`, dll.) via hover/tap, shortcut `Space`/`R` (tidak membajak kontrol interaktif).
+- Mobile (<1024px): bar atas sticky berisi brand, Jeda/Ulang, dan 4 tab skenario; panel kontrol inline berada di bawah kanvas; kanvas sticky saat pengguna menggulir panel kontrol. Pada 390×844 (juga 360×800) kanvas terlihat penuh di layar awal tanpa overflow horizontal. Target sentuh diperbesar (slider 36px/thumb 22px, switch 42×24, tombol 40px). Label kanvas yang berpotensi bertumpuk disusun ulang pada kanvas sempit.
 - Deploy otomatis via GitHub Actions ke GitHub Pages; situs live sudah diverifikasi: tanpa 404, console error, maupun exception.
 
 **Belum ada / masih lemah**
 - Tidak ada test otomatis, linter, typecheck, atau skrip e2e yang tersimpan di repo. Verifikasi sebelumnya ad-hoc (skrip CDP di folder temp).
 - `useSimulation.js` masih berupa *god hook*: 15 `useState`, mirror effect manual ke `simRef`, dan logika reset/switch yang menduplikasi nilai default di beberapa file (`initial.js`, `useSimulation.js`, `INITIAL_TELEMETRY`, preset sidebar).
 - Percabangan `mode === ...` tersebar di `physics.js`, `derive.js`, `chart.js`, `scenes.js`, `Sidebar.jsx`, `KpiStrip.jsx`, `EquationPanel.jsx`, `HistoryChart.jsx`. Menambah skenario ke-5 saat ini menyentuh ~8 file.
-- Aksesibilitas masih dasar: `role="tab"` tanpa roving tabindex/arrow keys, handler global `Space` membajak tombol/switch yang sedang fokus, belum menghormati `prefers-reduced-motion`.
+- Aksesibilitas masih dasar: `role="tab"` tanpa roving tabindex/arrow keys, belum menghormati `prefers-reduced-motion`.
 - Belum ada deep-link/URL state, persistensi localStorage, atau judul dokumen per skenario. Refresh selalu kembali ke kondisi awal.
 - Fisika sengaja disederhanakan dan belum konsisten: massa jenis fluida **hanya memengaruhi warna dan teks ρ**, belum masuk perhitungan; luapan tangki hanya clamp di 100 kg; hidrolik memakai massa tersimpan konstan (ilustratif); label sumbu X chart hasil seed sebagian kosong.
 - Tidak ada error boundary, meta Open Graph, atau skrip `engines` di `package.json` (Vite 7 butuh Node 20.19+ / 22.12+; CI memakai Node 24).
@@ -60,7 +60,7 @@ Chart.js: HistoryChart canvas + chartObjRef (imperatif, destroy saat unmount)
 1. Loop 60fps **tidak boleh** memicu re-render tiap frame. Jangan memindahkan objek simulasi ke `useState`; jangan memanggil `setState` di `stepPhysics`/`drawScene` kecuali callback yang sudah ada (`setPistonVel` saat piston memantul). Telemetry disinkronkan maksimal 10fps.
 2. `simRef` adalah sumber kebenaran selama simulasi berjalan; state React adalah sumber kebenaran untuk kontrol. Field baru **wajib** dicerminkan di mirror effect `useSimulation.js`.
 3. Semua efek harus **StrictMode-safe**: cleanup chart (`chart.destroy()`), `cancelAnimationFrame`, `removeEventListener`, resize listener, dan jangan menginisialisasi resource dua kali tanpa cleanup.
-4. Koordinat canvas memakai ruang logis `viewW × viewH` (bukan piksel fisik). DPR dibatasi 2. `csRect` dalam koordinat logis dan dipakai untuk deteksi hover; jangan mencampur dengan client coordinates.
+4. Koordinat canvas memakai ruang logis `viewW × viewH` (bukan piksel fisik). DPR dibatasi 2. `csRect`, `viewW/viewH`, dan `hotspots` (label/tag/bagian skema, termasuk `visualRect` untuk sorotan hover) disimpan dalam koordinat logis; `onCanvasMove` mengonversi koordinat client ke logis sebelum memanggil `resolveInspect`. Jangan mencampur dengan client coordinates. Urutan prioritas inspeksi: label > tepi CS > interior CV > komponen skema. `lastPointerRef` dipakai untuk menyegarkan tooltip bila kontrol (mis. `hydBoundary`, `showCS`, `showLabels`) berubah saat kursor diam di atas kanvas.
 5. `deriveScenario()`, `fmt*`, dan data di `src/data/` harus murni. Aturan nilai efektif (`mOutEff`, `rateEff`) harus konsisten antara `physics.js`, `derive.js`, `seedHistory`, dan `chart.js`.
 6. Aset harus relatif terhadap `base: './'` agar jalan di sub-path GitHub Pages. Jangan hard-code `/assets` atau origin.
 7. Jangan memakai `window.lucide`, CDN script, atau import React default yang tidak perlu (JSX runtime otomatis). Ikon dipetakan di `LucideIcon.jsx`.
@@ -79,7 +79,7 @@ Chart.js: HistoryChart canvas + chartObjRef (imperatif, destroy saat unmount)
 | `src/components/ScenarioTabs.jsx` | Tab skenario: varian `stacked` (desktop) dan `chips` (mobile) |
 | `src/components/PlaybackButtons.jsx` | Tombol Jeda/Lanjut + Ulang, varian normal dan `compact` mobile |
 | `src/components/KpiStrip.jsx` | Empat kartu metrik utama per skenario |
-| `src/components/SimulationCanvas.jsx` | Panggung canvas + tooltip inspeksi CV/CS |
+| `src/components/SimulationCanvas.jsx` | Panggung canvas + tooltip inspeksi semua label/anotasi (hover/tap, `role="status"`) |
 | `src/components/HistoryChart.jsx` | Bingkai kartu grafik + legenda |
 | `src/components/EquationPanel.jsx` | Persamaan aktif + substitusi angka real-time |
 | `src/components/ConceptCards.jsx` | Kartu materi inti per skenario |
@@ -90,10 +90,11 @@ Chart.js: HistoryChart canvas + chartObjRef (imperatif, destroy saat unmount)
 | `src/data/concepts.js` | Heading, intro, badge, dan 3 kartu materi tiap skenario |
 | `src/data/texFallback.js` | Fallback HTML/CSS bila KaTeX gagal |
 | `src/lib/format.js` | Format angka Indonesia (`fmt1`, `fmtSigned1`, `fmtDot1`) |
-| `src/simulation/useSimulation.js` | State, mirror effect, loop rAF, Chart.js init, shortcut, inspeksi hover/tap, switch/reset |
+| `src/simulation/useSimulation.js` | State, mirror effect, loop rAF, Chart.js init, shortcut, handler inspeksi hover/tap (konversi koordinat logis), switch/reset |
 | `src/simulation/physics.js` | Langkah fisika per frame (neraca massa, piston, partikel, sampel grafik) |
-| `src/simulation/scenes.js` | Adegan canvas tiap skenario |
-| `src/simulation/draw.js` | Primitif gambar: grid, panah, tag, kotak CS |
+| `src/simulation/scenes.js` | Adegan canvas tiap skenario; mendaftarkan hotspot label/tag/bagian skema saat menggambar |
+| `src/simulation/draw.js` | Primitif gambar: grid, panah, tag, kotak CS (mengembalikan rect label untuk hotspot) |
+| `src/simulation/inspect.js` | Teks keterangan tiap skenario, registry hotspot, `resolveInspect` (label > tepi CS > CV > komponen), dan `drawHoverHighlight` |
 | `src/simulation/chart.js` | Konfigurasi & mode Chart.js |
 | `src/simulation/derive.js` | Nilai turunan untuk UI: judul, status rezim, KPI, konsep |
 | `src/simulation/initial.js` | State awal, partikel, riwayat grafik, telemetry |
@@ -123,9 +124,9 @@ Saat ini belum ada test suite di repo. Minimal lakukan:
    - 4 skenario bisa dipilih; `h1` sesuai; tidak ada `.katex-error`.
    - Canvas beranimasi (mis. `canvas.toDataURL()` berubah antar waktu), chart ter-render.
    - Pause/Lanjut, Ulang, `Space`, `R` bekerja; slider mengubah KPI; preset (Isi/Tunak/Kuras, Selang/Nosel jet/Roket), fluida, toggle, fokus inspeksi bekerja.
-   - Hover area CV & tepi CS memunculkan tooltip yang benar dan hilang saat pointer keluar.
-   - Lebar 390px: `document.documentElement.scrollWidth <= window.innerWidth`; di mobile 390×844 kanvas terlihat penuh di layar awal, panel kontrol inline & tab skenario berfungsi, ketuk CV/CS memunculkan tooltip; cek juga 320/360px tanpa overflow.
-   - Desktop (>=1024px): sidebar tampil, tidak ada bar atas/panel kontrol mobile ganda; hover mouse CV/CS tetap berfungsi.
+   - Hover area CV, tepi CS, dan label/tag/bagian skema lain (mis. Master, Kaliper, dinding padat, `m_in`, `v_p`, `P_in`, `F_reaksi`) memunculkan tooltip sesuai target; hilang saat pointer keluar atau di area kosong; label bertumpuk tidak saling menutupi.
+   - Lebar 390px: `document.documentElement.scrollWidth <= window.innerWidth`; di mobile 390×844 kanvas terlihat penuh di layar awal, panel kontrol inline & tab skenario berfungsi, ketuk label/skema & CV/CS memunculkan tooltip, ketuk area kosong/di luar kanvas menutupnya; cek juga 320/360px tanpa overflow.
+   - Desktop (>=1024px): sidebar tampil, tidak ada bar atas/panel kontrol mobile ganda; hover mouse semua label/anotasi & CV/CS berfungsi.
    - 0 console error, 0 uncaught exception, 0 request gagal (termasuk favicon).
 3. Setelah push ke `main`, workflow **Deploy to GitHub Pages** harus hijau dan situs live memuat aset baru. Verifikasi https://for1inrange5.github.io/Mechanical-Lab/ dengan cache diabaikan.
 

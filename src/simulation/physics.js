@@ -25,7 +25,7 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
       const localSpeed = sIn + (sOut - sIn) * Math.pow(p.t, 1.5);
       p.t += dt * (s.mIn > 0.05 ? localSpeed : 0);
       if (p.t > 1) p.t -= 1;
-    } else if (p.zone === 'in') {
+    } else if (s.mode === 'hydraulic' || p.zone === 'in') {
       p.t += dt * (s.mIn > 0.05 ? sIn : 0); if (p.t > 1) p.t -= 1;
     } else if (p.zone === 'out') {
       p.t += dt * (outEff > 0.05 ? sOut : 0); if (p.t > 1) p.t -= 1;
