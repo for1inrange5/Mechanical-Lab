@@ -11,7 +11,7 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
         <div className="flex items-center gap-2 sm:gap-3 text-[12px] text-inkSecondary min-w-0">
           <span className="font-mono text-inkMuted tabular-nums shrink-0">t = {fmt1(mode === 'calculus' ? telemetry.calcT : telemetry.time)} s</span>
           <span className="hidden sm:inline text-inkMuted">|</span>
-          <span className="hidden sm:inline">{mode === 'calculus' ? 'Arahkan kursor ke kurva, garis, atau tangki untuk keterangan' : 'Arahkan kursor ke label atau bagian skema untuk keterangan'}</span>
+          <span className="hidden sm:inline">{mode === 'calculus' ? 'Statis · arahkan kursor ke kurva, garis, atau tangki untuk keterangan' : 'Arahkan kursor ke label atau bagian skema untuk keterangan'}</span>
           <span className="sm:hidden text-inkMuted truncate">{mode === 'calculus' ? 'Ketuk grafik' : 'Ketuk label/skema'}</span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-3.5 text-[12px] text-inkMuted shrink-0">

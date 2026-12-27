@@ -1710,10 +1710,10 @@ export function drawCalculusScene(ctx, s, viewW, viewH) {
   const calc = computeCalculusState({
     calcSubMode: s.calcSubMode,
     calcCurve: s.calcCurve,
-    calcT: s.calcT,
-    calcDt: s.calcDt,
+    calcT: s.calcDispT ?? s.calcT,
+    calcDt: s.calcDispDt ?? s.calcDt,
     calcN: s.calcN,
-    calcK: s.calcK,
+    calcK: s.calcDispK ?? s.calcK,
   });
 
   const narrow = viewW < 520;

@@ -9,14 +9,14 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', calcSubMode =
         <div>
           <h2 className="text-[15px] font-medium text-inkPrimary">
             {mode === 'calculus'
-              ? (isCalcInt ? 'Riwayat jumlah Riemann, integral eksak, dan laju ṁ(t)' : 'Riwayat laju rata-rata (sekan) vs sesaat (singgung)')
+              ? (isCalcInt ? 'Pasangan teori: kurva massa m(t) = m₀ + ∫ ṁ dτ' : 'Pasangan teori: kurva turunan ṁ(t) = dm/dt')
               : mode === 'rocket' ? 'Riwayat dorongan, kecepatan, dan massa roket' : isElbow ? 'Riwayat komponen gaya pada belokan pipa' : mode === 'jet' ? 'Riwayat momentum pada pelat/sudu' : mode === 'hydraulic' ? 'Riwayat neraca manifold 4 roda' : mode === 'moving' ? 'Riwayat aliran pada silinder' : 'Riwayat neraca massa'}
           </h2>
           <p className="text-[12px] text-inkMuted mt-0.5">
             {mode === 'calculus'
               ? (isCalcInt
-                ? 'Akumulasi Riemann Σ dan eksak ∫ (sumbu kiri, kg) dibanding laju sesaat ṁ(t) (sumbu kanan, kg/s) dalam 20 detik terakhir'
-                : 'Amati garis amber (Δm/Δt) merapat ke garis biru (dm/dt) dan galat merah turun ke nol saat Δt diperkecil')
+                ? 'Hasil integral dari grafik laju di atas sepanjang t = 0–12 s; garis putus-putus menandai massa awal m₀'
+                : 'Gradien dari grafik massa di atas sepanjang t = 0–12 s; puncak/lembah m(t) selalu tepat saat ṁ(t) memotong nol')
               : mode === 'rocket'
                 ? 'Gaya dorong (sumbu kiri, N), kecepatan roket dan massa total (sumbu kanan, m/s & kg) dalam 20 detik terakhir'
                 : isElbow
@@ -31,15 +31,15 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', calcSubMode =
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-inkSecondary">
           {mode === 'calculus' && isCalcInt ? (
             <>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="\sum \dot{m}(t_i)\,\Delta t" /> (kg)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="\int_0^t \dot{m}(\tau)\,d\tau" /> (kg)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="\dot{m}(t)" /> (kg/s)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="m(t)" /> (kg)</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-amberTone inline-block"></span><Tex math="m_0" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-[1.5px] border-pos inline-block"></span>Titik aktif</span>
             </>
           ) : mode === 'calculus' ? (
             <>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="\frac{\Delta m}{\Delta t}" /> (kg/s)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="\frac{dm}{dt}" /> (kg/s)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-neg inline-block"></span>Galat</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="\dot{m}(t)" /> (kg/s)</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-inkMuted inline-block"></span><Tex math="0" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-[1.5px] border-amberTone inline-block"></span>Titik aktif</span>
             </>
           ) : mode === 'rocket' ? (
             <>

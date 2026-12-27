@@ -73,4 +73,12 @@ export const TEX_FALLBACK = {
   '\\int_0^t \\dot{m}(\\tau)\\,d\\tau = \\lim_{N \\to \\infty} \\sum_{i=0}^{N-1} \\dot{m}(t_i)\\,\\Delta t': '<span class="math-fb">∫₀ᵗ <span class="math-dot">m</span>(τ) dτ = lim<sub>N→∞</sub> Σ<span class="math-dot">m</span>(tᵢ) Δt</span>',
   'm_{\\text{CV}} = \\int_{\\text{CV}} \\rho\\,dV': '<span class="math-fb">m<sub>CV</sub> = ∫<sub>CV</sub> ρ dV</span>',
   'm(t) = m_0 + \\int_0^t \\dot{m}(\\tau)\\,d\\tau \\iff \\frac{dm}{dt} = \\dot{m}(t)': '<span class="math-fb">m(t) = m₀ + ∫₀ᵗ <span class="math-dot">m</span>(τ) dτ ⇔ dm/dt = <span class="math-dot">m</span>(t)</span>',
+  'm = m(t), \\quad (t,\\, m(t))': '<span class="math-fb">m = m(t), (t, m(t))</span>',
+  '\\frac{\\Delta m}{\\Delta t} = \\frac{m(t + \\Delta t) - m(t)}{\\Delta t}': '<span class="math-fb">Δm/Δt = (m(t+Δt) − m(t)) / Δt</span>',
+  '\\lim_{\\Delta t \\to 0} \\frac{m(t + \\Delta t) - m(t)}{\\Delta t}': '<span class="math-fb">lim<sub>Δt→0</sub> (m(t+Δt) − m(t)) / Δt</span>',
+  '\\dot{m} \\equiv \\frac{dm}{dt}, \\quad \\frac{d}{dt}(t^n) = n t^{n-1}': '<span class="math-fb"><span class="math-dot">m</span> ≡ dm/dt, d/dt(tⁿ) = n·tⁿ⁻¹</span>',
+  '\\frac{dm_{\\text{CV}}}{dt} = \\dot{m}_{\\text{in}} - \\dot{m}_{\\text{out}}': '<span class="math-fb">dm<sub>CV</sub>/dt = <span class="math-dot">m</span><sub>in</sub> − <span class="math-dot">m</span><sub>out</sub></span>',
+  '\\sum \\vec{F} = \\frac{d\\vec{P}_{\\text{CV}}}{dt} + \\dot{\\vec{P}}_{\\text{out}} - \\dot{\\vec{P}}_{\\text{in}}': '<span class="math-fb">ΣF⃗ = dP⃗<sub>CV</sub>/dt + <span class="math-dot">P</span>⃗<sub>out</sub> − <span class="math-dot">P</span>⃗<sub>in</sub></span>',
+  'a = \\frac{dv}{dt} = \\frac{F}{m(t)}, \\; \\Delta v = v_e \\ln\\frac{m_0}{m}': '<span class="math-fb">a = dv/dt = F/m(t), Δv = v<sub>e</sub> ln(m₀/m)</span>',
+  '0': '<span class="math-fb">0</span>',
 };

@@ -141,7 +141,7 @@ export function deriveScenario({
 
   if (mode === 'calculus') {
     pageTitle = 'Kalkulus dari nol (Prasyarat)';
-    pageSubtitle = 'Pahami arti fisik turunan (laju sesaat dm/dt) dan integral (akumulasi luas ∫ ṁ dt) yang dipakai di seluruh simulasi Control Volume dan Momentum Flow';
+    pageSubtitle = 'Panduan teori statis dari nol sampai akhir: pahami fungsi, perubahan Δ, limit, turunan (dm/dt), dan integral (∫ ṁ dt) yang dipakai di skenario 1–5';
     if (calc.subMode === 'integral') {
       regimeDot = calc.intErr < 0.25 ? 'bg-pos' : 'bg-amberTone';
       regimeLabel = calc.intErr < 0.05

@@ -138,3 +138,74 @@ export function computeCalculusState({
     rateAtInt,
   };
 }
+
+/**
+ * Bangkitkan deret statis sepanjang domain teori t ∈ [0, 12 s] untuk grafik pasangan di bawah kanvas.
+ * - Mode turunan: menampilkan ṁ(t) = dm/dt, garis nol, dan titik evaluasi t.
+ * - Mode integral: menampilkan m(t) = m0 + ∫₀ᵗ ṁ(τ) dτ, garis acuan m0, dan titik batas atas t.
+ */
+export function computeCalculusSeries({
+  calcSubMode = CALC_DEFAULTS.subMode,
+  calcCurve = CALC_DEFAULTS.curve,
+  calcT = CALC_DEFAULTS.t,
+  calcK = CALC_DEFAULTS.k,
+}, count = 40) {
+  const isInt = calcSubMode === 'integral';
+  const curve = CALC_CURVES[calcCurve] ? CALC_CURVES[calcCurve] : CALC_CURVES.wave;
+  const k = clamp(calcK, CALC_K_MIN, CALC_K_MAX, CALC_DEFAULTS.k);
+  const tActive = isInt
+    ? clamp(calcT, CALC_T_INT_MIN, CALC_T_INT_MAX, CALC_DEFAULTS.tInt)
+    : clamp(calcT, 0, CALC_T_DERIV_MAX, CALC_DEFAULTS.t);
+
+  const labels = [];
+  const a = [];
+  const b = [];
+  const c = [];
+  let nearestIdx = 0;
+  let nearestDiff = Infinity;
+
+  const labeledInts = new Set();
+  for (let i = 0; i < count; i++) {
+    const t = (CALC_T_MAX * i) / (count - 1);
+    const diff = Math.abs(t - tActive);
+    if (diff < nearestDiff) {
+      nearestDiff = diff;
+      nearestIdx = i;
+    }
+    const nearInt = Math.round(t);
+    if (nearInt % 2 === 0 && !labeledInts.has(nearInt) && Math.abs(t - nearInt) <= (CALC_T_MAX / (count - 1)) * 0.55) {
+      labeledInts.add(nearInt);
+      labels.push(`${nearInt}s`);
+    } else {
+      labels.push('');
+    }
+    if (isInt) {
+      a.push(Number(curve.value(t, k).toFixed(2)));
+      b.push(curve.m0);
+    } else {
+      a.push(Number(curve.rate(t, k).toFixed(2)));
+      b.push(0);
+    }
+    c.push(null);
+  }
+  c[nearestIdx] = isInt
+    ? Number(curve.value(tActive, k).toFixed(2))
+    : Number(curve.rate(tActive, k).toFixed(2));
+
+  return { labels, a, b, c };
+}
+
+/**
+ * Easing sederhana (tanpa animasi berkelanjutan) saat pengguna menggeser kontrol atau memilih bab.
+ * Berhenti total begitu selisih < 0,002 sehingga tampilan tetap tenang seperti buku teori.
+ */
+export function stepCalculusEase(s, dt) {
+  const alpha = 1 - Math.exp(-14 * dt);
+  const ease = (curr, target) => {
+    const diff = target - curr;
+    return Math.abs(diff) < 0.002 ? target : curr + diff * alpha;
+  };
+  s.calcDispT = ease(s.calcDispT ?? s.calcT, s.calcT);
+  s.calcDispDt = ease(s.calcDispDt ?? s.calcDt, s.calcDt);
+  s.calcDispK = ease(s.calcDispK ?? s.calcK, s.calcK);
+}

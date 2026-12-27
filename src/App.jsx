@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import CalculusTheory from './components/CalculusTheory.jsx';
 import ConceptCards from './components/ConceptCards.jsx';
 import EquationPanel from './components/EquationPanel.jsx';
 import HistoryChart from './components/HistoryChart.jsx';
@@ -146,7 +147,14 @@ export default function App() {
           />
         </section>
 
-        <ConceptCards concept={concept} />
+        {mode === 'calculus' ? (
+          <CalculusTheory
+            onApplyPreset={sim.applyCalcPreset}
+            onSelectScenario={isDesktop ? switchScenario : handleMobileScenario}
+          />
+        ) : (
+          <ConceptCards concept={concept} />
+        )}
       </main>
     </div>
   );

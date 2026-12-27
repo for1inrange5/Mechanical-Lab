@@ -32,7 +32,7 @@ export default function Sidebar({ sim, mOutEff, fluidObj }) {
         </div>
 
         {/* Playback */}
-        <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} />
+        <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} staticMode={mode === 'calculus'} />
 
         {/* Dynamic Controls */}
         <ScenarioControls sim={sim} mOutEff={mOutEff} />
@@ -44,7 +44,11 @@ export default function Sidebar({ sim, mOutEff, fluidObj }) {
         <LayerControls sim={sim} />
 
         <div className="mt-auto pt-4 border-t hairline flex items-center justify-between text-[12px] text-inkMuted px-1">
-          <div className="flex items-center gap-1.5"><span className="keycap">Space</span><span>Jeda</span></div>
+          {mode === 'calculus' ? (
+            <span className="text-inkMuted">Geser slider untuk eksplorasi</span>
+          ) : (
+            <div className="flex items-center gap-1.5"><span className="keycap">Space</span><span>Jeda</span></div>
+          )}
           <div className="flex items-center gap-1.5"><span className="keycap">R</span><span>Ulang</span></div>
         </div>
       </div>

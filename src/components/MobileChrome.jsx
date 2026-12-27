@@ -22,7 +22,7 @@ export function MobileTopBar({ sim, onSelectScenario }) {
           <span className="text-[14px] font-medium tracking-tight text-inkPrimary truncate">Mechanical-Lab</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} compact />
+          <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} compact staticMode={mode === 'calculus'} />
         </div>
       </div>
       <div className="h-12 px-3 flex items-center border-t border-b hairline overflow-hidden">

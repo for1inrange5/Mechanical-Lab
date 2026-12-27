@@ -1,19 +1,12 @@
 // Langkah fisika per frame: neraca massa, gerak piston, partikel aliran, dan sampel grafik.
 import { fmt1 } from '../lib/format.js';
-import { CALC_T_DERIV_MAX, CALC_T_INT_MAX, CALC_T_INT_MIN, computeCalculusState } from './calculus.js';
 import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
 import { HYDRAULIC_DEFAULTS } from './initial.js';
 
 export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
+  if (s.mode === 'calculus') return;
   s.time += dt;
-  if (s.mode === 'calculus') {
-    s.calcT += dt * 0.55;
-    if (s.calcSubMode === 'integral') {
-      if (s.calcT > CALC_T_INT_MAX) s.calcT = CALC_T_INT_MIN;
-    } else if (s.calcT > CALC_T_DERIV_MAX) {
-      s.calcT = 0;
-    }
-  } else if (s.mode === 'tank') {
+  if (s.mode === 'tank') {
     s.mStored += (s.mIn - s.mOut) * dt;
     if (s.mStored >= s.mMax) { s.mStored = s.mMax; s.overflowing = s.mIn > s.mOut; s.empty = false; }
     else if (s.mStored <= 0) { s.mStored = 0; s.empty = s.mOut > s.mIn; s.overflowing = false; }
@@ -125,25 +118,7 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
       : isJet ? 0
         : ((s.overflowing && s.mIn > s.mOut) || (s.empty && s.mOut > s.mIn) ? 0 : s.mIn - s.mOut);
     h.labels.shift(); h.labels.push(fmt1(s.time) + 's');
-    if (s.mode === 'calculus') {
-      const calc = computeCalculusState({
-        calcSubMode: s.calcSubMode,
-        calcCurve: s.calcCurve,
-        calcT: s.calcT,
-        calcDt: s.calcDt,
-        calcN: s.calcN,
-        calcK: s.calcK,
-      });
-      if (calc.subMode === 'integral') {
-        h.a.shift(); h.a.push(Number(calc.riemann.toFixed(2)));
-        h.b.shift(); h.b.push(Number(calc.exactInt.toFixed(2)));
-        h.c.shift(); h.c.push(Number(calc.rateAtInt.toFixed(2)));
-      } else {
-        h.a.shift(); h.a.push(Number(calc.secant.toFixed(2)));
-        h.b.shift(); h.b.push(Number(calc.tangent.toFixed(2)));
-        h.c.shift(); h.c.push(Number(calc.derivErr.toFixed(2)));
-      }
-    } else if (s.mode === 'rocket') {
+    if (s.mode === 'rocket') {
       const rThrust = rocketMdotEff * s.rocketVe;
       h.a.shift(); h.a.push(Number(rThrust.toFixed(2)));
       h.b.shift(); h.b.push(Number(s.rocketVel.toFixed(2)));
