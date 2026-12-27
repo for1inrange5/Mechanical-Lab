@@ -500,86 +500,9 @@ const elbow = {
   },
 };
 
-const calculus = {
-  curve: {
-    title: 'Kurva massa m(t)',
-    body: 'Menunjukkan isi massa di dalam tangki setiap detik (kg). Semakin curam kurva naik, semakin besar laju isi ṁ; saat datar di puncak/lembah, ṁ = 0.',
-  },
-  tangentLine: {
-    title: 'Garis singgung · turunan dm/dt',
-    body: 'Gradien tepat di titik t (limit saat Δt → 0). Inilah arti fisik laju sesaat ṁ = dm/dt dalam satuan kg/s.',
-  },
-  secantLine: {
-    title: 'Garis sekan · laju rata-rata Δm/Δt',
-    body: 'Garis yang menghubungkan dua titik terpisah sejauh Δt. Perkecil slider Δt mendekati 0 untuk melihatnya menyatu dengan garis singgung.',
-  },
-  dtRun: {
-    title: 'Lebar langkah waktu (Δt)',
-    body: 'Jarak horizontal antara titik t dan t + Δt (s). Saat Δt → 0, aproksimasi rata-rata berubah menjadi turunan sesaat.',
-  },
-  dmRise: {
-    title: 'Perubahan massa (Δm)',
-    body: 'Selisih vertikal m(t + Δt) − m(t) dalam kg. Bernilai + saat naik (mengisi) dan − saat turun (menguras).',
-  },
-  pointA: {
-    title: 'Titik evaluasi t',
-    body: 'Waktu saat ini tempat turunan sesaat dm/dt dihitung. Geser slider Waktu t untuk menelusuri seluruh kurva.',
-  },
-  pointB: {
-    title: 'Titik pembanding t + Δt',
-    body: 'Titik kedua pembentuk garis sekan. Makin kecil Δt, makin dekat titik ini ke titik t sehingga galat mendekati nol.',
-  },
-  secantTag: {
-    title: 'Laju rata-rata (Δm / Δt)',
-    body: 'Kemiringan garis sekan antara t dan t + Δt. Sama dengan dm/dt jika kurva lurus atau saat Δt → 0.',
-  },
-  tangentTag: {
-    title: 'Laju sesaat (dm/dt = ṁ)',
-    body: 'Kemiringan garis singgung tepat di titik t. Nilainya menentukan arah dan cepat gerak level fluida di tangki.',
-  },
-  rateCurve: {
-    title: 'Kurva laju ṁ(t)',
-    body: 'Laju aliran bersih ke dalam tangki (kg/s). Di atas nol tangki mengisi (+); di bawah nol tangki menguras (−).',
-  },
-  zeroLine: {
-    title: 'Garis nol (ṁ = 0)',
-    body: 'Batas tanda integral: luas di atas garis nol menambah massa (+Δm), sedangkan luas di bawah garis nol mengurangi massa (−Δm).',
-  },
-  exactArea: {
-    title: 'Luas eksak (∫ ṁ dt)',
-    body: 'Perubahan massa total m(t) − m₀ dari t = 0 sampai batas aktif t. Ini hasil limit ketika jumlah potongan N → ∞.',
-  },
-  riemannBars: {
-    title: 'Potongan Riemann kiri (N balok)',
-    body: 'Aproksimasi luas dengan N persegi panjang selebar Δt = t/N. Naikkan slider N untuk melihat galat mengecil mendekati nol.',
-  },
-  limitLine: {
-    title: 'Batas atas integral (t)',
-    body: 'Waktu akhir penjumlahan luas ∫₀ᵗ ṁ(τ) dτ. Saat t bergerak maju, akumulasi total ikut diperbarui.',
-  },
-  riemannTag: {
-    title: 'Jumlah Riemann (Σ ṁ Δt)',
-    body: 'Total luas dari N persegi panjang selebar Δt = t/N (aturan titik kiri). Makin besar N, makin dekat ke nilai eksak.',
-  },
-  areaTag: {
-    title: 'Integral eksak (∫₀ᵗ ṁ dτ)',
-    body: 'Akumulasi bersih yang eksak dari t = 0 hingga t. Bernilai negatif bila luas di bawah nol lebih besar daripada di atas nol.',
-  },
-  miniTank: (s) => s.calcSubMode === 'integral'
-    ? {
-      title: 'Tangki akumulasi m(t) = m₀ + ∫ ṁ dτ',
-      body: 'Menunjukkan massa aktual tangki (0–100 kg) hasil menjumlahkan seluruh laju sejak t = 0. Garis putus-putus menandai massa awal m₀.',
-    }
-    : {
-      title: 'Tangki langsung m(t)',
-      body: 'Level fluida saat ini tepat di titik t. Saat dm/dt > 0 level naik, saat dm/dt = 0 diam sesaat, saat dm/dt < 0 turun.',
-    },
-};
-
-const INFO = { calculus, tank, hydraulic, moving, jet, elbow, rocket };
+const INFO = { tank, hydraulic, moving, jet, elbow, rocket };
 
 function infoBucket(s) {
-  if (s.mode === 'calculus') return 'calculus';
   return (s.mode === 'jet' && s.jetSubMode === 'elbow') ? 'elbow' : s.mode;
 }
 
@@ -607,47 +530,13 @@ export function markPart(s, id, rect, visualRect = rect, kind = 'part') {
   pushRect(s, kind, id, rect, 0, 0, visualRect);
 }
 
-// Daftarkan polyline (kurva atau garis miring) agar hover akurat mengikuti bentuk garis.
-export function markPolyline(s, id, points, tol = 9, kind = 'part') {
-  if (!points || points.length < 2 || !INFO[infoBucket(s)]?.[id]) return;
-  s.hotspots.push({ kind, shape: 'line', id, points, tol });
-}
-
-function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq < 1e-6) return (px - x1) * (px - x1) + (py - y1) * (py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  const cx = x1 + t * dx;
-  const cy = y1 + t * dy;
-  return (px - cx) * (px - cx) + (py - cy) * (py - cy);
-}
-
 // Sorotan tipis pada komponen atau label yang sedang diinspeksi (tanpa efek glow berlebih).
 export function drawHoverHighlight(ctx, s) {
   const id = s.hoverId;
   if (!id || id === 'cv' || id === 'cs') return;
   const matches = s.hotspots.filter((h) => h.id === id);
   if (!matches.length) return;
-  const first = matches[0];
-  if (first.shape === 'line') {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const h of matches) {
-      if (h.points.length < 2) continue;
-      ctx.beginPath();
-      ctx.moveTo(h.points[0].x, h.points[0].y);
-      for (let i = 1; i < h.points.length; i++) ctx.lineTo(h.points[i].x, h.points[i].y);
-      ctx.stroke();
-    }
-    ctx.restore();
-    return;
-  }
-  const isLabel = first.kind === 'label';
+  const isLabel = matches[0].kind === 'label';
   ctx.save();
   ctx.strokeStyle = isLabel ? 'rgba(56, 189, 248, 0.8)' : 'rgba(56, 189, 248, 0.65)';
   ctx.fillStyle = isLabel ? 'rgba(56, 189, 248, 0.08)' : 'rgba(56, 189, 248, 0.1)';
@@ -688,15 +577,6 @@ function pickHotspot(s, kind, x, y) {
   for (let i = s.hotspots.length - 1; i >= 0; i--) {
     const h = s.hotspots[i];
     if (h.kind !== kind) continue;
-    if (h.shape === 'line') {
-      const tolSq = h.tol * h.tol;
-      for (let j = 0; j < h.points.length - 1; j++) {
-        const a = h.points[j];
-        const b = h.points[j + 1];
-        if (pointToSegmentDistSq(x, y, a.x, a.y, b.x, b.y) <= tolSq) return h.id;
-      }
-      continue;
-    }
     if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h.id;
   }
   return null;

@@ -4,7 +4,6 @@ import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
 import { HYDRAULIC_DEFAULTS } from './initial.js';
 
 export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
-  if (s.mode === 'calculus') return;
   s.time += dt;
   if (s.mode === 'tank') {
     s.mStored += (s.mIn - s.mOut) * dt;
@@ -69,7 +68,7 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
   const rocketMdotEff = (s.mode === 'rocket' && !s.rocketBurnout && s.rocketMdot > 0.05) ? s.rocketMdot : 0;
   const sRocket = 0.65 + (s.rocketVe / 80) * 1.45;
   const wheelRates = hyd ? [hyd.mFL, hyd.mFR, hyd.mBL, hyd.mBR] : null;
-  for (let i = 0; s.mode !== 'calculus' && i < parts.length; i++) {
+  for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
     if (s.mode === 'rocket') {
       if (rocketMdotEff > 0.05) {

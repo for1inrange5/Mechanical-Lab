@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmt1 } from '../lib/format.js';
-import { CALC_DEFAULTS, CALC_DT_MAX, CALC_DT_MIN, CALC_K_MAX, CALC_K_MIN, CALC_N_MAX, CALC_N_MIN, CALC_T_DERIV_MAX, CALC_T_INT_MAX, CALC_T_INT_MIN, computeCalculusSeries, stepCalculusEase } from './calculus.js';
 import { applyChartMode, createHistoryChart } from './chart.js';
 import { drawGrid } from './draw.js';
 import { resolveInspect } from './inspect.js';
@@ -37,11 +36,6 @@ export function useSimulation() {
   const [rocketMdot, setRocketMdot] = useState(ROCKET_DEFAULTS.mDot);
   const [rocketVe, setRocketVe] = useState(ROCKET_DEFAULTS.ve);
   const [rocketFrame, setRocketFrame] = useState(ROCKET_DEFAULTS.frame);
-  const [calcSubMode, setCalcSubModeState] = useState(CALC_DEFAULTS.subMode);
-  const [calcCurve, setCalcCurve] = useState(CALC_DEFAULTS.curve);
-  const [calcDt, setCalcDt] = useState(CALC_DEFAULTS.dt);
-  const [calcN, setCalcN] = useState(CALC_DEFAULTS.n);
-  const [calcK, setCalcK] = useState(CALC_DEFAULTS.k);
   const [fluid, setFluid] = useState('water');
   const [showCS, setShowCS] = useState(true);
   const [showParticles, setShowParticles] = useState(true);
@@ -110,11 +104,9 @@ export function useSimulation() {
     s.hydLeak = hydLeak; s.hydAirBubble = hydAirBubble;
     s.rocketM0 = rocketM0; s.rocketMDry = rocketMDry; s.rocketMdot = rocketMdot;
     s.rocketVe = rocketVe; s.rocketFrame = rocketFrame;
-    s.calcSubMode = calcSubMode; s.calcCurve = calcCurve;
-    s.calcDt = calcDt; s.calcN = calcN; s.calcK = calcK;
     s.fluid = fluid; s.showCS = showCS; s.showParticles = showParticles;
     s.showLabels = showLabels; s.focus = focus;
-  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, calcSubMode, calcCurve, calcDt, calcN, calcK, fluid, showCS, showParticles, showLabels, focus]);
+  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, fluid, showCS, showParticles, showLabels, focus]);
 
   const syncTelemetry = useCallback((s) => {
     setTelemetry({
@@ -130,7 +122,6 @@ export function useSimulation() {
       rocketBurnout: s.rocketBurnout,
       hydBubbleMass: s.hydBubbleMass,
       hydBubbleRate: s.hydBubbleRate,
-      calcT: s.calcT,
     });
   }, []);
 
@@ -165,23 +156,6 @@ export function useSimulation() {
 
   const seedHistory = useCallback((m, mi, mo, vj, ang, rState = null) => {
     const h = historyRef.current;
-    if (m === 'calculus') {
-      const s = simRef.current;
-      const series = computeCalculusSeries({
-        calcSubMode: s.calcSubMode,
-        calcCurve: s.calcCurve,
-        calcT: s.calcT,
-        calcK: s.calcK,
-      }, HISTORY_LENGTH);
-      for (let i = 0; i < HISTORY_LENGTH; i++) {
-        h.labels[i] = series.labels[i];
-        h.a[i] = series.a[i];
-        h.b[i] = series.b[i];
-        h.c[i] = series.c[i];
-      }
-      if (chartObjRef.current) chartObjRef.current.update();
-      return;
-    }
     let a; let b; let c;
     if (m === 'rocket' && rState) {
       const mDotEff = (!rState.burnout && rState.mDot > 0.05) ? rState.mDot : 0;
@@ -296,77 +270,12 @@ export function useSimulation() {
     resetRocketRun(preset.m0, preset.mDry, preset.mDot, preset.ve);
   }, [resetRocketRun]);
 
-  const setCalcT = useCallback((raw) => {
-    const s = simRef.current;
-    const minT = s.calcSubMode === 'integral' ? CALC_T_INT_MIN : 0;
-    const maxT = s.calcSubMode === 'integral' ? CALC_T_INT_MAX : CALC_T_DERIV_MAX;
-    const nextT = Number.isFinite(raw) ? Math.max(minT, Math.min(maxT, raw)) : s.calcT;
-    s.calcT = nextT;
-    syncTelemetry(s);
-  }, [syncTelemetry]);
-
-  const setCalcSubMode = useCallback((nextSub) => {
-    const sub = nextSub === 'integral' ? 'integral' : 'derivative';
-    const s = simRef.current;
-    s.calcSubMode = sub;
-    s.calcT = sub === 'integral' ? CALC_DEFAULTS.tInt : CALC_DEFAULTS.t;
-    setCalcSubModeState(sub);
-    clearInspect();
-    seedHistory('calculus', mIn, mOut, vJet, jetAngle);
-    syncTelemetry(s);
-  }, [clearInspect, jetAngle, mIn, mOut, seedHistory, syncTelemetry, vJet]);
-
-  const applyCalcPreset = useCallback((preset) => {
-    if (!preset) return;
-    const s = simRef.current;
-    const sub = preset.subMode === 'integral' ? 'integral' : 'derivative';
-    const minT = sub === 'integral' ? CALC_T_INT_MIN : 0;
-    const maxT = sub === 'integral' ? CALC_T_INT_MAX : CALC_T_DERIV_MAX;
-    const nextT = Math.max(minT, Math.min(maxT, preset.t ?? (sub === 'integral' ? CALC_DEFAULTS.tInt : CALC_DEFAULTS.t)));
-    const nextCurve = preset.curve || s.calcCurve;
-    const nextDt = preset.dt !== undefined ? Math.max(CALC_DT_MIN, Math.min(CALC_DT_MAX, preset.dt)) : s.calcDt;
-    const nextN = preset.n !== undefined ? Math.max(CALC_N_MIN, Math.min(CALC_N_MAX, Math.round(preset.n))) : s.calcN;
-    const nextK = preset.k !== undefined ? Math.max(CALC_K_MIN, Math.min(CALC_K_MAX, preset.k)) : s.calcK;
-    s.calcSubMode = sub;
-    s.calcCurve = nextCurve;
-    s.calcT = nextT;
-    s.calcDt = nextDt;
-    s.calcN = nextN;
-    s.calcK = nextK;
-    setCalcSubModeState(sub);
-    setCalcCurve(nextCurve);
-    setCalcDt(nextDt);
-    setCalcN(nextN);
-    setCalcK(nextK);
-    clearInspect();
-    seedHistory('calculus', mIn, mOut, vJet, jetAngle);
-    syncTelemetry(s);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [clearInspect, jetAngle, mIn, mOut, seedHistory, syncTelemetry, vJet]);
-
   const switchScenario = useCallback((nextMode) => {
     setMode(nextMode);
     const s = simRef.current;
     s.overflowing = false; s.empty = false;
     clearInspect();
-    if (nextMode === 'calculus') {
-      s.calcSubMode = CALC_DEFAULTS.subMode;
-      s.calcCurve = CALC_DEFAULTS.curve;
-      s.calcT = CALC_DEFAULTS.t;
-      s.calcDt = CALC_DEFAULTS.dt;
-      s.calcN = CALC_DEFAULTS.n;
-      s.calcK = CALC_DEFAULTS.k;
-      s.calcDispT = CALC_DEFAULTS.t;
-      s.calcDispDt = CALC_DEFAULTS.dt;
-      s.calcDispK = CALC_DEFAULTS.k;
-      setCalcSubModeState(CALC_DEFAULTS.subMode);
-      setCalcCurve(CALC_DEFAULTS.curve);
-      setCalcDt(CALC_DEFAULTS.dt);
-      setCalcN(CALC_DEFAULTS.n);
-      setCalcK(CALC_DEFAULTS.k);
-      seedHistory('calculus', mIn, mOut, vJet, jetAngle);
-      syncTelemetry(s);
-    } else if (nextMode === 'tank') {
+    if (nextMode === 'tank') {
       s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vJet, jetAngle);
     } else if (nextMode === 'hydraulic') {
       s.mStored = HYDRAULIC_DEFAULTS.baseMass;
@@ -405,24 +314,7 @@ export function useSimulation() {
     const s = simRef.current;
     s.time = 0; s.overflowing = false; s.empty = false; s.chartTickAccum = 0;
     clearInspect();
-    if (mode === 'calculus') {
-      const nextT = calcSubMode === 'integral' ? CALC_DEFAULTS.tInt : CALC_DEFAULTS.t;
-      s.calcCurve = CALC_DEFAULTS.curve;
-      s.calcT = nextT;
-      s.calcDt = CALC_DEFAULTS.dt;
-      s.calcN = CALC_DEFAULTS.n;
-      s.calcK = CALC_DEFAULTS.k;
-      s.calcDispT = nextT;
-      s.calcDispDt = CALC_DEFAULTS.dt;
-      s.calcDispK = CALC_DEFAULTS.k;
-      setCalcCurve(CALC_DEFAULTS.curve);
-      setCalcDt(CALC_DEFAULTS.dt);
-      setCalcN(CALC_DEFAULTS.n);
-      setCalcK(CALC_DEFAULTS.k);
-      seedHistory('calculus', mIn, mOut, vJet, jetAngle);
-      syncTelemetry(s);
-    }
-    else if (mode === 'tank') { s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vJet, jetAngle); }
+    if (mode === 'tank') { s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vJet, jetAngle); }
     else if (mode === 'hydraulic') {
       s.mStored = HYDRAULIC_DEFAULTS.baseMass;
       s.hydBoundary = HYDRAULIC_DEFAULTS.boundary;
@@ -460,7 +352,7 @@ export function useSimulation() {
       seedHistory('jet', JET_ELBOW_DEFAULTS.mIn, JET_ELBOW_DEFAULTS.mIn, vJet, jetAngle);
     }
     else { setMIn(5.0); setVJet(10.0); setJetAngle(90); seedHistory('jet', 5.0, 5.0, 10.0, 90); }
-  }, [clearInspect, calcSubMode, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
+  }, [clearInspect, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
 
   // Keyboard shortcuts (Space, R) — jangan membajak kontrol interaktif atau shortcut browser.
   useEffect(() => {
@@ -471,7 +363,6 @@ export function useSimulation() {
         target.closest('input, select, textarea, [contenteditable="true"], [contenteditable=""]')
       );
       if (e.code === 'Space') {
-        if (simRef.current.mode === 'calculus') return;
         const isInteractive = target instanceof Element && (
           isEditable || Boolean(target.closest('button, a[href], [role="switch"], [role="tab"]'))
         );
@@ -494,7 +385,7 @@ export function useSimulation() {
       applyInspectAt(lastPointerRef.current.clientX, lastPointerRef.current.clientY);
     });
     return () => cancelAnimationFrame(raf);
-  }, [applyInspectAt, mode, calcSubMode, calcCurve, calcDt, calcN, calcK, telemetry.calcT, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
+  }, [applyInspectAt, mode, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
 
   // Initialize Chart.js once
   useEffect(() => {
@@ -504,17 +395,11 @@ export function useSimulation() {
     return () => { chart.destroy(); chartObjRef.current = null; };
   }, []);
 
-  // Update Chart.js config when switching mode or sub-mode
+  // Update Chart.js config when switching mode or jet sub-mode
   useEffect(() => {
     if (!chartObjRef.current) return;
-    applyChartMode(chartObjRef.current, mode, jetSubMode, calcSubMode);
-  }, [mode, jetSubMode, calcSubMode]);
-
-  // Di mode teori kalkulus, perbarui grafik pasangan hanya saat pengguna mengubah parameter.
-  useEffect(() => {
-    if (mode !== 'calculus' || !chartObjRef.current) return;
-    seedHistory('calculus', mIn, mOut, vJet, jetAngle);
-  }, [mode, calcSubMode, calcCurve, calcK, telemetry.calcT, seedHistory, mIn, mOut, vJet, jetAngle]);
+    applyChartMode(chartObjRef.current, mode, jetSubMode);
+  }, [mode, jetSubMode]);
 
   // Main 60fps Simulation & Canvas Loop
   useEffect(() => {
@@ -547,10 +432,8 @@ export function useSimulation() {
       const s = simRef.current;
       const parts = particlesRef.current;
 
-      // Step physics (khusus kalkulus: statis tanpa animasi otomatis, hanya easing tipis saat kontrol digeser)
-      if (s.mode === 'calculus') {
-        stepCalculusEase(s, dt);
-      } else if (s.running) {
+      // Step physics
+      if (s.running) {
         stepPhysics(s, dt, parts, historyRef.current, chartObjRef.current, setPistonVel);
       }
 
@@ -558,12 +441,10 @@ export function useSimulation() {
       drawGrid(ctx, viewW, viewH);
       drawScene(ctx, s, parts, viewW, viewH);
 
-      if (s.mode !== 'calculus') {
-        uiAccum += dt;
-        if (uiAccum >= 0.1) {
-          uiAccum = 0;
-          syncTelemetry(s);
-        }
+      uiAccum += dt;
+      if (uiAccum >= 0.1) {
+        uiAccum = 0;
+        syncTelemetry(s);
       }
       rafId = requestAnimationFrame(loop);
     };
@@ -592,8 +473,6 @@ export function useSimulation() {
     rocketM0, setRocketM0, rocketMDry, setRocketMDry,
     rocketMdot, setRocketMdot, rocketVe, setRocketVe,
     rocketFrame, setRocketFrame, applyRocketPreset,
-    calcSubMode, setCalcSubMode, calcCurve, setCalcCurve,
-    calcDt, setCalcDt, calcN, setCalcN, calcK, setCalcK, setCalcT, applyCalcPreset,
     fluid, setFluid, showCS, setShowCS, showParticles, setShowParticles,
     showLabels, setShowLabels, focus, setFocus,
     telemetry, inspectInfo,

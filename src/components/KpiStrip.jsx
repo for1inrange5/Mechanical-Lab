@@ -1,70 +1,16 @@
-import { fmt1, fmt2, fmtFlow, fmtSigned1 } from '../lib/format.js';
+import { fmt1, fmtFlow, fmtSigned1 } from '../lib/format.js';
 import Tex from './Tex.jsx';
 
 export default function KpiStrip({
   mode, mIn, mOutEff, rateEff, pistonVel, telemetry,
   pIn, pOut, fPlate, eqMass, jetAngle,
-  jetSubMode, elbow, calc,
+  jetSubMode, elbow,
   hyd, hydLeak, hydAirBubble,
   rocketMass, rocketVel, rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketBurnout, rocketMdotEff,
 }) {
   return (
     <section className="grid grid-cols-2 auto-rows-fr lg:grid-cols-4 gap-2 sm:gap-4">
-      {mode === 'calculus' && calc.subMode === 'integral' ? (
-        <>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Riemann <Tex math="\sum \dot{m}(t_i)\,\Delta t" className="text-inkPrimary" /></div>
-            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmtSigned1(calc.riemann)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kg · N = {calc.n} (Δt = {fmt2(calc.stripDt)} s)</div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Eksak <Tex math="\int_0^t \dot{m}(\tau)\,d\tau" className="text-inkPrimary" /></div>
-            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${calc.exactInt > 0.05 ? 'text-pos' : calc.exactInt < -0.05 ? 'text-neg' : 'text-accent'}`}>{fmtSigned1(calc.exactInt)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
-              {calc.exactInt > 0.05 ? 'kg · akumulasi naik (+)' : calc.exactInt < -0.05 ? 'kg · akumulasi turun (−)' : 'kg · luas bersih nol'}
-            </div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Galat luas <Tex math="|\Sigma - \int|" className="text-inkPrimary" /></div>
-            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${calc.intErr < 0.1 ? 'text-pos' : 'text-inkPrimary'}`}>{fmt2(calc.intErr)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
-              {calc.intErr < 0.05 ? 'kg · tepat sama' : 'kg · mengecil saat N ↑'}
-            </div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Massa akhir <Tex math="m(t)" className="text-inkPrimary" /></div>
-            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{fmt1(calc.mAtInt)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kg · m₀ = {fmt1(calc.curve.m0)} kg</div>
-          </div>
-        </>
-      ) : mode === 'calculus' ? (
-        <>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Massa saat ini <Tex math="m(t)" className="text-inkPrimary" /></div>
-            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{fmt1(calc.m1)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kg · pada t = {fmt1(calc.tDeriv)} s</div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Rata-rata <Tex math="\frac{\Delta m}{\Delta t}" className="text-inkPrimary" /></div>
-            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmtSigned1(calc.secant)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kg/s · sekan Δt = {fmt2(calc.dt)} s</div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Sesaat <Tex math="\frac{dm}{dt}" className="text-inkPrimary" /></div>
-            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${Math.abs(calc.tangent) < 0.15 ? 'text-accent' : calc.tangent > 0 ? 'text-pos' : 'text-neg'}`}>{fmtSigned1(calc.tangent)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
-              {Math.abs(calc.tangent) < 0.15 ? 'kg/s · datar / puncak' : calc.tangent > 0 ? 'kg/s · mengisi (naik)' : 'kg/s · menguras (turun)'}
-            </div>
-          </div>
-          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
-            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Galat sekan <Tex math="\left|\frac{\Delta m}{\Delta t} - \frac{dm}{dt}\right|" className="text-inkPrimary" /></div>
-            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${calc.derivErr < 0.1 ? 'text-pos' : 'text-inkPrimary'}`}>{fmt2(calc.derivErr)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
-              {calc.derivErr < 0.05 ? 'kg/s · sekan ≈ singgung' : 'kg/s · turun saat Δt → 0'}
-            </div>
-          </div>
-        </>
-      ) : mode === 'jet' && jetSubMode === 'elbow' ? (
+      {mode === 'jet' && jetSubMode === 'elbow' ? (
         <>
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Komponen x <Tex math="F_x" className="text-inkPrimary" /></div>

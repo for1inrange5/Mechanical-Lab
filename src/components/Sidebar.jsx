@@ -32,23 +32,19 @@ export default function Sidebar({ sim, mOutEff, fluidObj }) {
         </div>
 
         {/* Playback */}
-        <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} staticMode={mode === 'calculus'} />
+        <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} />
 
         {/* Dynamic Controls */}
         <ScenarioControls sim={sim} mOutEff={mOutEff} />
 
-        {/* Fluid (sembunyikan di mode roket dan kalkulus) */}
-        {mode !== 'rocket' && mode !== 'calculus' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
+        {/* Fluid (sembunyikan di mode roket karena propelan berupa gas pembakaran) */}
+        {mode !== 'rocket' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
 
         {/* Visual toggles */}
         <LayerControls sim={sim} />
 
         <div className="mt-auto pt-4 border-t hairline flex items-center justify-between text-[12px] text-inkMuted px-1">
-          {mode === 'calculus' ? (
-            <span className="text-inkMuted">Geser slider untuk eksplorasi</span>
-          ) : (
-            <div className="flex items-center gap-1.5"><span className="keycap">Space</span><span>Jeda</span></div>
-          )}
+          <div className="flex items-center gap-1.5"><span className="keycap">Space</span><span>Jeda</span></div>
           <div className="flex items-center gap-1.5"><span className="keycap">R</span><span>Ulang</span></div>
         </div>
       </div>

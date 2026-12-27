@@ -22,7 +22,7 @@ export function MobileTopBar({ sim, onSelectScenario }) {
           <span className="text-[14px] font-medium tracking-tight text-inkPrimary truncate">Mechanical-Lab</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} compact staticMode={mode === 'calculus'} />
+          <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} compact />
         </div>
       </div>
       <div className="h-12 px-3 flex items-center border-t border-b hairline overflow-hidden">
@@ -39,7 +39,7 @@ export function MobileControls({ sim, mOutEff, fluidObj }) {
   return (
     <section className="surface-card p-4 sm:p-5 flex flex-col gap-5 lg:hidden" aria-label="Kontrol simulasi">
       <ScenarioControls sim={sim} mOutEff={mOutEff} />
-      {mode !== 'rocket' && mode !== 'calculus' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
+      {mode !== 'rocket' && <FluidPicker fluid={fluid} setFluid={setFluid} fluidObj={fluidObj} />}
       <LayerControls sim={sim} />
     </section>
   );

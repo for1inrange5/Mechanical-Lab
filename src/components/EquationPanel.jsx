@@ -3,109 +3,11 @@ import Tex from './Tex.jsx';
 
 export default function EquationPanel({
   mode, mIn, mOutEff, rateEff, vJet, jetAngle, cosTheta, pIn, pOut, fPlate, eqMass,
-  jetSubMode, elbow, elbowVIn, elbowVOut, elbowAngle, calc,
+  jetSubMode, elbow, elbowVIn, elbowVOut, elbowAngle,
   hydBoundary, hyd, hydLeak, hydAirBubble,
   rocketM0, rocketMDry, rocketMdot, rocketMdotEff, rocketVe, rocketMass, rocketVel,
   rocketBurnTime, rocketBurnout, rocketThrust, rocketAccel, rocketVGasGround, rocketFrame,
 }) {
-  if (mode === 'calculus') {
-    const kTex = fmtTex1(calc.k);
-    const curveFormulaTex = calc.curveId === 'linear'
-      ? `m(t) = 20 + ${fmtTex1(3 * calc.k)}t \\quad;\\quad \\dot{m}(t) = ${fmtTex1(3 * calc.k)}`
-      : calc.curveId === 'quad'
-        ? `m(t) = 10 + ${fmtTex2(0.3 * calc.k)}t^2 \\quad;\\quad \\dot{m}(t) = ${fmtTex2(0.6 * calc.k)}t`
-        : `m(t) = 50 + ${fmtTex1(20 * calc.k)}\\sin\\!\\left(\\tfrac{\\pi}{6}t\\right) \\quad;\\quad \\dot{m}(t) = ${fmtTex1((20 * calc.k * Math.PI) / 6)}\\cos\\!\\left(\\tfrac{\\pi}{6}t\\right)`;
-
-    if (calc.subMode === 'integral') {
-      const insight = calc.curveId === 'linear'
-        ? 'Karena laju ṁ(t) konstan, luas persegi panjang bahkan pada N = 2 langsung tepat sama dengan integral eksak (galat = 0).'
-        : calc.intErr < 0.15
-          ? 'Dengan N besar, potongan tipis selebar Δt mengikuti bentuk kurva hampir sempurna sehingga jumlah Riemann mendekati integral eksak.'
-          : calc.curveId === 'wave' && calc.tInt >= 5.5 && calc.tInt <= 6.5
-            ? 'Menarik: di dekat t = 6 s, luas positif (mengisi) dan luas negatif (menguras) hampir saling meniadakan sehingga Δm mendekati nol.'
-            : 'Perhatikan celah antara puncak tangga balok (amber) dan kurva putih. Naikkan slider N untuk menyusutkan lebar Δt dan memangkas galat.';
-
-      return (
-        <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
-          <div>
-            <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan integral (live)</h2>
-            <p className="text-[12px] text-inkMuted mt-0.5">Jumlah Riemann kiri menuju luas bertanda eksak</p>
-          </div>
-
-          <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
-            <div className="text-[12px] text-inkMuted">1. Dari balok tipis ke integral</div>
-            <div className="text-[13px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math="\int_0^t \dot{m}(\tau)\,d\tau = \lim_{N \to \infty} \sum_{i=0}^{N-1} \dot{m}(t_i)\,\Delta t" />
-            </div>
-            <div className="text-[12px] text-amberTone border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math={`N = ${calc.n},\\; \\Delta t = \\frac{${fmtTex1(calc.tInt)}}{${calc.n}} = ${fmtTex2(calc.stripDt)}\\;\\text{s} \\;\\Rightarrow\\; \\Sigma = ${fmtSignedTex1(calc.riemann)}\\;\\text{kg}`} />
-            </div>
-            <div className="text-[12px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math={`\\text{Eksak: } \\int_0^{${fmtTex1(calc.tInt)}} \\dot{m}(\\tau)\\,d\\tau = ${fmtSignedTex1(calc.exactInt)}\\;\\text{kg} \\quad (\\text{galat } ${fmtTex2(calc.intErr)})`} />
-            </div>
-          </div>
-
-          <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
-            <div className="text-[12px] text-inkMuted">2. Teorema Dasar Kalkulus &amp; kurva aktif (k = {kTex.replace(/\{,\}/g, ',')})</div>
-            <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math="m(t) = m_0 + \int_0^t \dot{m}(\tau)\,d\tau \iff \frac{dm}{dt} = \dot{m}(t)" />
-            </div>
-            <div className="text-[11.5px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math={curveFormulaTex} />
-            </div>
-            <div className="text-[12px] text-pos py-0.5 overflow-x-auto overflow-y-hidden">
-              <Tex math={`m(${fmtTex1(calc.tInt)}) = ${fmtTex1(calc.curve.m0)} + (${fmtSignedTex1(calc.exactInt)}) = ${fmtTex1(calc.mAtInt)}\\;\\text{kg}`} />
-            </div>
-          </div>
-
-          <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
-        </div>
-      );
-    }
-
-    const insight = calc.curveId === 'linear'
-      ? 'Pada garis lurus, kemiringan selalu sama di mana pun: laju rata-rata Δm/Δt dan laju sesaat dm/dt selalu identik (galat = 0).'
-      : Math.abs(calc.tangent) < 0.15
-        ? 'Titik puncak/lembah! Kurva sesaat datar sehingga garis singgung mendatar dan dm/dt ≈ 0 — persis seperti keadaan tunak pada tangki.'
-        : calc.derivErr < 0.08
-          ? 'Saat Δt sangat kecil, garis sekan sudah hampir menempel pada garis singgung: inilah inti limit Δt → 0.'
-          : 'Geser Δt mendekati 0,05 s untuk menyaksikan garis sekan (amber) berputar dan menyatu tepat di atas garis singgung (biru).';
-
-    return (
-      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
-        <div>
-          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan turunan (live)</h2>
-          <p className="text-[12px] text-inkMuted mt-0.5">Dari kemiringan rata-rata (sekan) ke laju sesaat (singgung)</p>
-        </div>
-
-        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
-          <div className="text-[12px] text-inkMuted">1. Definisi limit turunan</div>
-          <div className="text-[13px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math="\frac{dm}{dt} = \lim_{\Delta t \to 0} \frac{m(t + \Delta t) - m(t)}{\Delta t}" />
-          </div>
-          <div className="text-[12px] text-amberTone border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math={`\\frac{\\Delta m}{\\Delta t} = \\frac{${fmtTex1(calc.m2)} - ${fmtTex1(calc.m1)}}{${fmtTex2(calc.dt)}} = ${fmtSignedTex1(calc.secant)}\\;\\text{kg/s}`} />
-          </div>
-          <div className="text-[12px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math={`\\left.\\frac{dm}{dt}\\right|_{t=${fmtTex1(calc.tDeriv)}} = ${fmtSignedTex1(calc.tangent)}\\;\\text{kg/s} \\quad (\\text{galat } ${fmtTex2(calc.derivErr)})`} />
-          </div>
-        </div>
-
-        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
-          <div className="text-[12px] text-inkMuted">2. Kamus notasi titik untuk skenario 1–5 (k = {kTex.replace(/\{,\}/g, ',')})</div>
-          <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math="\dot{m} \equiv \frac{dm}{dt}, \quad \dot{P} \equiv \frac{dP}{dt}, \quad a \equiv \frac{dv}{dt}" />
-          </div>
-          <div className="text-[11.5px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math={curveFormulaTex} />
-          </div>
-        </div>
-
-        <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
-      </div>
-    );
-  }
-
   if (mode === 'jet' && jetSubMode === 'elbow') {
     const cosStr = elbow.cosT < -0.005 ? `(${fmtTex2(elbow.cosT)})` : fmtTex2(elbow.cosT);
     const insight = mIn < 0.05
