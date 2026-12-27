@@ -54,10 +54,14 @@ Mechanical-Lab/
 ├─ .github/workflows/deploy.yml  # Build + deploy otomatis ke GitHub Pages
 └─ src/
    ├─ main.jsx                   # Bootstrap React (createRoot + StrictMode)
-   ├─ App.jsx                    # Komposisi halaman: Sidebar + Main Content
-   ├─ index.css                  # Tailwind layers + gaya kustom (tombol, slider, dll.)
+   ├─ App.jsx                    # Komposisi halaman: sidebar desktop / chrome mobile + konten
+   ├─ index.css                  # Tailwind layers + gaya kustom (tombol, slider, mobile, dll.)
    ├─ components/
-   │  ├─ Sidebar.jsx             # Navigasi skenario, slider, preset, toggle visual
+   │  ├─ Sidebar.jsx             # Sidebar desktop: skenario, slider, preset, fluida, toggle visual
+   │  ├─ MobileChrome.jsx        # Bar atas mobile sticky + panel kontrol inline
+   │  ├─ ControlGroups.jsx       # Grup kontrol bersama desktop & mobile
+   │  ├─ ScenarioTabs.jsx        # Tab skenario (stacked desktop / chips mobile)
+   │  ├─ PlaybackButtons.jsx     # Tombol Jeda/Lanjut + Ulang
    │  ├─ KpiStrip.jsx            # Empat kartu metrik utama
    │  ├─ SimulationCanvas.jsx    # Panggung canvas + tooltip inspeksi CV/CS
    │  ├─ HistoryChart.jsx        # Kartu grafik riwayat (Chart.js)
@@ -67,11 +71,12 @@ Mechanical-Lab/
    │  └─ LucideIcon.jsx          # Pemetaan ikon lucide-react
    ├─ data/
    │  ├─ fluids.js               # Properti & warna fluida kerja
-   │  ├─ scenarios.js            # Daftar skenario sidebar
+   │  ├─ scenarios.js            # Daftar skenario (label desktop + chip mobile)
    │  ├─ concepts.js             # Konten kartu materi
    │  └─ texFallback.js          # Fallback HTML/CSS notasi matematika
    ├─ lib/
-   │  └─ format.js               # Format angka (koma desimal, tanda +/−)
+   │  ├─ format.js               # Format angka (koma desimal, tanda +/−)
+   │  └─ useMediaQuery.js        # Hook breakpoint desktop (>=1024px)
    └─ simulation/
       ├─ useSimulation.js        # State, efek, loop 60fps, aksi skenario, keyboard
       ├─ physics.js              # Langkah fisika per frame (neraca massa, partikel)

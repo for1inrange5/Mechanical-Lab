@@ -83,8 +83,8 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
   - Pastikan fallback `Tex` aman dan teruji; jangan pernah menyisipkan input pengguna ke `dangerouslySetInnerHTML`.
   - *Kriteria:* error yang dilempar komponen anak tertangkap dan UI fallback tampil; ada test untuk fallback `Tex`.
 
-- [ ] **1.6 Mobile lebih ringkas**
-  - Saat ini sidebar panjang di atas canvas pada mobile. Pertimbangkan ringkasan kontrol kolapsibel/tab kontrol bawah atau sticky bar play/reset agar canvas terlihat lebih awal.
+- [x] **1.6 Mobile lebih ringkas**
+  - *Selesai:* pada <1024px sidebar diganti bar atas sticky (brand, Jeda/Ulang, 4 tab skenario) dan panel kontrol inline di bawah kanvas; kanvas sticky selama panel kontrol digulir. Target sentuh diperbesar (slider 36px/thumb 22px, switch 42×24 dengan baris 40px, tombol 40px), inspeksi CV/CS via hover (mouse) atau ketuk (sentuh).
   - *Kriteria:* pada 390×844, canvas terlihat tanpa harus melewati seluruh sidebar; tetap tanpa overflow horizontal; perilaku desktop tidak berubah.
 
 ---

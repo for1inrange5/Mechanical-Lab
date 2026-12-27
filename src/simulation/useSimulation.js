@@ -71,7 +71,8 @@ export function useSimulation() {
   const switchScenario = useCallback((nextMode) => {
     setMode(nextMode);
     const s = simRef.current;
-    s.overflowing = false; s.empty = false;
+    s.overflowing = false; s.empty = false; s.hoverTarget = null;
+    setInspectInfo(null);
     if (nextMode === 'tank') {
       s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vIn, vOut);
     } else if (nextMode === 'hydraulic') {
@@ -87,6 +88,7 @@ export function useSimulation() {
   const handleReset = useCallback(() => {
     const s = simRef.current;
     s.time = 0; s.overflowing = false; s.empty = false; s.chartTickAccum = 0;
+    s.hoverTarget = null; setInspectInfo(null);
     if (mode === 'tank') { s.mStored = 45.0; setMIn(6.0); setMOut(4.0); seedHistory('tank', 6.0, 4.0, vIn, vOut); }
     else if (mode === 'hydraulic') { s.mStored = 18.0; setMIn(6.0); seedHistory('hydraulic', 6.0, 6.0, vIn, vOut); }
     else if (mode === 'moving') { s.mStored = 32.0; s.pistonPos = 0.45; setMIn(5.0); setMOut(5.0); setPistonVel(0.4); seedHistory('moving', 5.0, 5.0, vIn, vOut); }
@@ -128,7 +130,7 @@ export function useSimulation() {
     const resize = () => {
       const rect = canvas.parentElement.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewW = Math.max(320, rect.width);
+      viewW = Math.max(280, rect.width);
       viewH = Math.max(260, rect.height);
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);

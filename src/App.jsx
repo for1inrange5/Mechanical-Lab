@@ -1,30 +1,44 @@
+import { useCallback } from 'react';
 import ConceptCards from './components/ConceptCards.jsx';
 import EquationPanel from './components/EquationPanel.jsx';
 import HistoryChart from './components/HistoryChart.jsx';
 import KpiStrip from './components/KpiStrip.jsx';
+import { MobileControls, MobileTopBar } from './components/MobileChrome.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import SimulationCanvas from './components/SimulationCanvas.jsx';
+import { useIsDesktop } from './lib/useMediaQuery.js';
 import { deriveScenario } from './simulation/derive.js';
 import { useSimulation } from './simulation/useSimulation.js';
 
 export default function App() {
   const sim = useSimulation();
-  const { mode, mIn, mOut, vIn, vOut, pistonVel, telemetry, fluid } = sim;
+  const isDesktop = useIsDesktop();
+  const { mode, mIn, mOut, vIn, vOut, pistonVel, telemetry, fluid, switchScenario } = sim;
   const {
     mOutEff, rateEff, pIn, pOut, fReak, fluidObj, concept,
     pageTitle, pageSubtitle, regimeDot, regimeLabel,
   } = deriveScenario({ mode, mIn, mOut, vIn, vOut, pistonVel, telemetry, fluid });
 
+  // Di mobile, pindah skenario lewat tab atas selalu membawa pengguna kembali ke kanvas.
+  const handleMobileScenario = useCallback((nextMode) => {
+    switchScenario(nextMode);
+    window.scrollTo(0, 0);
+  }, [switchScenario]);
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
-      <Sidebar sim={sim} mOutEff={mOutEff} fluidObj={fluidObj} />
+      {isDesktop ? (
+        <Sidebar sim={sim} mOutEff={mOutEff} fluidObj={fluidObj} />
+      ) : (
+        <MobileTopBar sim={sim} onSelectScenario={handleMobileScenario} />
+      )}
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 max-w-[1440px]">
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-3 sm:gap-6 max-w-[1440px]">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-3">
           <div>
-            <h1 className="text-[24px] sm:text-[28px] font-medium leading-[1.15] tracking-tight text-inkPrimary">{pageTitle}</h1>
-            <p className="text-[14px] text-inkSecondary mt-1.5 max-w-[70ch]">{pageSubtitle}</p>
+            <h1 className="text-[22px] sm:text-[28px] font-medium leading-[1.15] tracking-tight text-inkPrimary">{pageTitle}</h1>
+            <p className="text-[13px] sm:text-[14px] text-inkSecondary mt-1 sm:mt-1.5 max-w-[70ch] leading-relaxed sm:leading-normal">{pageSubtitle}</p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 whitespace-nowrap">
             <span className={`inline-block w-2 h-2 rounded-full ${regimeDot}`}></span>
@@ -44,17 +58,23 @@ export default function App() {
           fReak={fReak}
         />
 
-        <SimulationCanvas
-          canvasRef={sim.canvasRef}
-          mode={mode}
-          telemetry={telemetry}
-          inspectInfo={sim.inspectInfo}
-          onCanvasMove={sim.onCanvasMove}
-          onCanvasLeave={sim.onCanvasLeave}
-        />
+        {/* Di mobile: kanvas sticky + kontrol inline di bawahnya. Di desktop: kolom biasa (lg:contents). */}
+        <div className="flex flex-col gap-3 sm:gap-6 lg:contents">
+          <div className="mobile-canvas-sticky -mx-4 bg-bgPage px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-transparent lg:p-0">
+            <SimulationCanvas
+              canvasRef={sim.canvasRef}
+              mode={mode}
+              telemetry={telemetry}
+              inspectInfo={sim.inspectInfo}
+              onCanvasMove={sim.onCanvasMove}
+              onCanvasLeave={sim.onCanvasLeave}
+            />
+          </div>
+          {!isDesktop && <MobileControls sim={sim} mOutEff={mOutEff} fluidObj={fluidObj} />}
+        </div>
 
         {/* Chart + Live KaTeX Equation */}
-        <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4">
           <HistoryChart mode={mode} chartCanvasRef={sim.chartCanvasRef} />
           <EquationPanel
             mode={mode}

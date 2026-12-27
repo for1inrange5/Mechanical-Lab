@@ -3,13 +3,13 @@ import Tex from './Tex.jsx';
 
 export default function EquationPanel({ mode, mIn, mOutEff, rateEff, vIn, vOut, fReak, hydBoundary }) {
   return (
-    <div className="surface-card p-5 xl:col-span-5 flex flex-col gap-4">
+    <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-4">
       <div>
         <h2 className="text-[15px] font-medium text-inkPrimary">Persamaan aktif</h2>
-        <p className="text-[12px] text-inkMuted mt-0.5">Nilai diperbarui otomatis mengikuti slider di sidebar</p>
+        <p className="text-[12px] text-inkMuted mt-0.5">Nilai diperbarui otomatis mengikuti slider<span className="hidden lg:inline"> di sidebar</span></p>
       </div>
 
-      <div className="surface-raised p-4 flex flex-col gap-2.5">
+      <div className="surface-raised p-3.5 sm:p-4 flex flex-col gap-2.5">
         <div className="text-[12px] text-inkMuted">
           {mode === 'nozzle' ? 'Neraca momentum aliran tunak' : mode === 'hydraulic' ? 'Neraca massa inkompresibel' : mode === 'moving' ? 'Neraca massa (Moving CV)' : 'Hukum kekekalan massa (Fixed CV)'}
         </div>
@@ -29,7 +29,7 @@ export default function EquationPanel({ mode, mIn, mOutEff, rateEff, vIn, vOut, 
         </div>
       </div>
 
-      <div className="surface-raised p-4 flex flex-col gap-2">
+      <div className="surface-raised p-3.5 sm:p-4 flex flex-col gap-2">
         <div className="text-[12px] text-inkMuted">
           {mode === 'nozzle' ? 'Definisi laju aliran momentum' : mode === 'hydraulic' ? 'Syarat batas pipa kaku' : mode === 'moving' ? 'Kecepatan relatif pada batas bergerak' : 'Hubungan debit massa'}
         </div>

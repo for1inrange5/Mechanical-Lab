@@ -6,6 +6,8 @@
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
   --hairline: rgba(237, 237, 237, 0.08);
   --hairline-strong: rgba(237, 237, 237, 0.14);
+  /* Tinggi bar atas mobile (h-14 = 56px + bar tab h-12 = 48px) untuk offset sticky kanvas. */
+  --mobile-chrome-h: 104px;
 }
 
 html, body {
@@ -101,6 +103,7 @@ html, body {
 }
 
 .toggle-btn {
+  display: inline-block;
   width: 36px;
   height: 20px;
   border-radius: 10px;
@@ -121,11 +124,11 @@ html, body {
   background-color: #a1a1a6;
   transition: transform 160ms var(--ease-ui), background-color 160ms var(--ease-ui);
 }
-.toggle-btn[aria-checked="true"] {
+[role="switch"][aria-checked="true"] .toggle-btn {
   background-color: rgba(56, 189, 248, 0.22);
   border-color: rgba(56, 189, 248, 0.5);
 }
-.toggle-btn[aria-checked="true"]::after {
+[role="switch"][aria-checked="true"] .toggle-btn::after {
   transform: translateX(16px);
   background-color: #38bdf8;
 }
@@ -179,3 +182,105 @@ input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid #38
 ::-webkit-scrollbar-track { background: #0f0f10; }
 ::-webkit-scrollbar-thumb { background: #2c2c30; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #3c3c42; }
+
+/* ===== Optimasi mobile (< 1024px) ===== */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Kanvas tetap terlihat saat pengguna menggulir panel kontrol di bawahnya (hanya mobile). */
+.mobile-canvas-sticky {
+  position: sticky;
+  top: var(--mobile-chrome-h);
+  z-index: 20;
+}
+
+@media (min-width: 1024px), (max-height: 640px) and (max-width: 1023px) {
+  .mobile-canvas-sticky {
+    position: static;
+    z-index: auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  .toggle-btn {
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+  }
+  .toggle-btn::after {
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+  }
+  [role="switch"][aria-checked="true"] .toggle-btn::after {
+    transform: translateX(18px);
+  }
+
+  /* Slider dengan area sentuh lebih tinggi dan thumb lebih besar. */
+  input[type="range"] {
+    height: 36px;
+    background: transparent;
+    margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    background: #2c2c30;
+    border-radius: 2px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    margin-top: -9px;
+    background: #ededed;
+    border: 1px solid #0f0f10;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    background: #2c2c30;
+    border-radius: 2px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: #ededed;
+    border: 1px solid #0f0f10;
+  }
+}
+
+/* Layar sangat sempit (<= 380px): kanvas sedikit lebih pendek agar tetap terlihat awal. */
+@media (max-width: 380px) {
+  .canvas-stage {
+    height: 260px;
+  }
+}
+
+/* Layar <= 359px: 4 tab skenario muat dalam satu baris tanpa gulir horizontal. */
+@media (max-width: 359px) {
+  .scenario-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+  }
+  .scenario-chips .mode-tab {
+    width: 100%;
+    padding-left: 2px;
+    padding-right: 2px;
+    gap: 2px;
+    justify-content: center;
+    font-size: 11px;
+  }
+  .scenario-chips .mode-tab svg {
+    width: 12px;
+    height: 12px;
+  }
+}
