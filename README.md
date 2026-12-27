@@ -2,7 +2,7 @@
 
 Simulasi web interaktif untuk mempelajari konsep dasar teknik mesin (mengacu pada **MIT 2.000 — How and Why Machines Work**): **Control Volume (CV)**, **Control Surface (CS)**, neraca massa, dan **Momentum Flow**.
 
-Dirancang dengan antarmuka instrumen teknik gelap yang tenang (*unslop* graphite theme), tanpa gradien neon maupun dekorasi berlebih, serta dilengkapi persamaan LaTeX yang terbarui secara langsung mengikuti parameter simulasi.
+Dibangun sebagai aplikasi **React 18 + Vite** dengan antarmuka instrumen teknik gelap yang tenang (*unslop* graphite theme), tanpa gradien neon maupun dekorasi berlebih, serta dilengkapi persamaan LaTeX yang terbarui secara langsung mengikuti parameter simulasi.
 
 ## Skenario Materi
 
@@ -15,22 +15,82 @@ Setiap konsep dipisahkan ke dalam skenario independen dengan kontrol, metrik, gr
 
 ## Teknologi yang Digunakan
 
-- **React 18** (`react`, `react-dom`, `@babel/standalone`) — Pengelolaan state interaktif dan komponen UI modular tanpa langkah build (*zero-build*) agar langsung berjalan di GitHub Pages.
-- **HTML5 High-DPI Canvas 2D API** — Animasi partikel aliran 60 fps, visualisasi batas CV/CS, vektor gaya/momentum, dan rendering notasi matematika ber-overdot ($\dot{m}, \dot{P}$).
-- **KaTeX 0.16** — Rendering persamaan LaTeX real-time dengan fallback HTML/CSS otomatis.
-- **Chart.js 4** — Grafik riwayat 20 detik terakhir untuk neraca massa (kg/s) maupun aliran momentum (Newton).
-- **Tailwind CSS 3 & Lucide Icons** — Tata letak responsif dan ikon garis seragam.
-- **IBM Plex Sans & IBM Plex Mono** — Tipografi teknis dengan angka tabular (`tabular-nums`).
+- **React 18** (`react`, `react-dom`) — komponen UI modular berbasis JSX di bawah `src/`, state dikelola dengan hooks (`useState`, `useRef`, `useEffect`, `useCallback`).
+- **Vite 7** — dev server dengan HMR dan build produksi ter-minifikasi.
+- **Tailwind CSS 3** — tema kustom (`tailwind.config.js`): palet graphite, aksen biru/amber, tipografi IBM Plex.
+- **HTML5 High-DPI Canvas 2D API** — animasi partikel aliran 60 fps, visualisasi batas CV/CS, vektor gaya/momentum, dan rendering notasi matematika ber-overdot ($\dot{m}, \dot{P}$).
+- **KaTeX 0.16** — rendering persamaan LaTeX real-time dengan fallback HTML/CSS otomatis.
+- **Chart.js 4** — grafik riwayat 20 detik terakhir untuk neraca massa (kg/s) maupun aliran momentum (Newton).
+- **Lucide React** — ikon garis seragam.
+- **IBM Plex Sans & IBM Plex Mono** — tipografi teknis dengan angka tabular (`tabular-nums`).
 
 ## Cara Menjalankan Lokal
 
-Karena proyek ini tidak memerlukan proses *build*, cukup buka `index.html` langsung di browser atau jalankan server statis lokal:
+Prasyarat: **Node.js 20.19+ atau 22.12+** dan npm.
 
 ```bash
-python3 -m http.server 8000
+npm install
+npm run dev      # server pengembangan di http://localhost:5173
 ```
 
-Lalu buka `http://localhost:8000` di browser.
+Perintah lain:
+
+```bash
+npm run build    # build produksi ke folder dist/
+npm run preview  # menyajikan hasil build secara lokal
+```
+
+> Sebelumnya proyek ini berupa satu berkas `index.html` *zero-build* (React + Babel dari CDN). Sekarang seluruh logika sudah dimodularkan ke `src/` dan `index.html` hanyalah titik masuk Vite.
+
+## Struktur Proyek
+
+```text
+Mechanical-Lab/
+├─ index.html                    # Titik masuk Vite (mount #root, font, favicon)
+├─ package.json
+├─ vite.config.js                # base './' agar kompatibel dengan GitHub Pages
+├─ tailwind.config.js            # Tema warna, font, darkMode class
+├─ postcss.config.js
+├─ .github/workflows/deploy.yml  # Build + deploy otomatis ke GitHub Pages
+└─ src/
+   ├─ main.jsx                   # Bootstrap React (createRoot + StrictMode)
+   ├─ App.jsx                    # Komposisi halaman: Sidebar + Main Content
+   ├─ index.css                  # Tailwind layers + gaya kustom (tombol, slider, dll.)
+   ├─ components/
+   │  ├─ Sidebar.jsx             # Navigasi skenario, slider, preset, toggle visual
+   │  ├─ KpiStrip.jsx            # Empat kartu metrik utama
+   │  ├─ SimulationCanvas.jsx    # Panggung canvas + tooltip inspeksi CV/CS
+   │  ├─ HistoryChart.jsx        # Kartu grafik riwayat (Chart.js)
+   │  ├─ EquationPanel.jsx       # Persamaan aktif + substitusi nilai
+   │  ├─ ConceptCards.jsx        # Kartu materi inti per skenario
+   │  ├─ Tex.jsx                 # Renderer KaTeX dengan fallback
+   │  └─ LucideIcon.jsx          # Pemetaan ikon lucide-react
+   ├─ data/
+   │  ├─ fluids.js               # Properti & warna fluida kerja
+   │  ├─ scenarios.js            # Daftar skenario sidebar
+   │  ├─ concepts.js             # Konten kartu materi
+   │  └─ texFallback.js          # Fallback HTML/CSS notasi matematika
+   ├─ lib/
+   │  └─ format.js               # Format angka (koma desimal, tanda +/−)
+   └─ simulation/
+      ├─ useSimulation.js        # State, efek, loop 60fps, aksi skenario, keyboard
+      ├─ physics.js              # Langkah fisika per frame (neraca massa, partikel)
+      ├─ scenes.js               # Adegan canvas tiap skenario
+      ├─ draw.js                 # Primitif gambar: grid, panah, tag, kotak CS
+      ├─ chart.js                # Konfigurasi Chart.js per mode
+      ├─ derive.js               # Nilai turunan untuk KPI, judul, status rezim
+      └─ initial.js              # State awal simulasi, partikel, riwayat grafik
+```
+
+## Deploy ke GitHub Pages
+
+Repositori ini otomatis di-build dan di-deploy oleh GitHub Actions setiap kali ada push ke branch `main` (lihat `.github/workflows/deploy.yml`).
+
+1. Buka **Settings → Pages** di repositori GitHub.
+2. Pada **Build and deployment → Source**, pilih **GitHub Actions**.
+3. Push ke `main` (atau jalankan workflow *Deploy to GitHub Pages* secara manual), lalu situs tersedia di `https://<username>.github.io/Mechanical-Lab/`.
+
+`base: './'` pada `vite.config.js` membuat aset hasil build tetap dimuat dengan benar saat disajikan dari sub-path repositori.
 
 ## Pintasan Keyboard
 
