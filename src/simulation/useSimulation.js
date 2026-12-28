@@ -9,7 +9,7 @@ import { stepPhysics } from './physics.js';
 import { drawScene } from './scenes.js';
 
 /**
- * Seluruh state dan efek simulasi Mechanical-Lab:
+ * Seluruh state dan efek simulasi VirtMech-Lab:
  * - kontrol React (mode, slider, toggle) yang dicerminkan ke simRef,
  * - loop 60fps (fisika + render Canvas + telemetry 10fps),
  * - grafik riwayat Chart.js,

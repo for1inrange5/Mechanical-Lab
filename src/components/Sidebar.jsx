@@ -19,7 +19,7 @@ export default function Sidebar({ sim, mOutEff, fluidObj }) {
               <line x1="11.5" y1="8" x2="15.5" y2="8" stroke="#e5484d" strokeWidth="1.3" />
             </svg>
           </div>
-          <span className="text-[15px] font-medium tracking-tight text-inkPrimary">Mechanical-Lab</span>
+          <span className="text-[15px] font-medium tracking-tight text-inkPrimary">VirtMech-Lab</span>
         </div>
         <span className="font-mono text-[11px] text-inkMuted tabular-nums">React 18</span>
       </div>

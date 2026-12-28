@@ -19,7 +19,7 @@ export function MobileTopBar({ sim, onSelectScenario }) {
               <line x1="11.5" y1="8" x2="15.5" y2="8" stroke="#e5484d" strokeWidth="1.3" />
             </svg>
           </div>
-          <span className="text-[14px] font-medium tracking-tight text-inkPrimary truncate">Mechanical-Lab</span>
+          <span className="text-[14px] font-medium tracking-tight text-inkPrimary truncate">VirtMech-Lab</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <PlaybackButtons running={running} onToggle={() => setRunning((r) => !r)} onReset={handleReset} compact />

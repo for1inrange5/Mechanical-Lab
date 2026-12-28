@@ -1,14 +1,14 @@
-# AGENTS.md — Panduan Kerja Agen untuk Mechanical-Lab
+# AGENTS.md — Panduan Kerja Agen untuk VirtMech-Lab
 
 > Dokumen ini adalah **kompas** proyek. Baca sampai habis sebelum mengubah kode.
 > Backlog dan rencana pengembangan ada di [ROADMAP.md](./ROADMAP.md).
 
 ## 1. Apa ini dan untuk siapa
 
-Mechanical-Lab adalah laboratorium simulasi interaktif berbahasa Indonesia untuk konsep dasar teknik mesin (referensi MIT 2.000 — *How and Why Machines Work*): **Control Volume (CV)**, **Control Surface (CS)**, neraca massa, dan **Momentum Flow**.
+VirtMech-Lab adalah laboratorium simulasi interaktif berbahasa Indonesia untuk konsep dasar teknik mesin (referensi MIT 2.000 — *How and Why Machines Work*): **Control Volume (CV)**, **Control Surface (CS)**, neraca massa, dan **Momentum Flow**.
 
-- Live: https://for1inrange5.github.io/Mechanical-Lab/
-- Repo: https://github.com/for1inrange5/Mechanical-Lab
+- Live: https://for1inrange5.github.io/VirtMech-Lab/
+- Repo: https://github.com/for1inrange5/VirtMech-Lab
 - Pengguna: mahasiswa teknik, pelajar mandiri, dan pengajar yang butuh demonstrasi kelas.
 - Bukan tujuan: landing page marketing, kalkulator teknik umum, atau mesin fisika riset.
 
@@ -130,7 +130,7 @@ Saat ini belum ada test suite di repo. Minimal lakukan:
    - Lebar 390px: `document.documentElement.scrollWidth <= window.innerWidth`; di mobile 390×844 kanvas terlihat penuh di layar awal, panel kontrol inline & tab skenario berfungsi, ketuk label/skema & CV/CS memunculkan tooltip, ketuk area kosong/di luar kanvas menutupnya; cek juga 320/360px tanpa overflow.
    - Desktop (>=1024px): sidebar tampil, tidak ada bar atas/panel kontrol mobile ganda; hover mouse semua label/anotasi & CV/CS berfungsi.
    - 0 console error, 0 uncaught exception, 0 request gagal (termasuk favicon).
-3. Setelah push ke `main`, workflow **Deploy to GitHub Pages** harus hijau dan situs live memuat aset baru. Verifikasi https://for1inrange5.github.io/Mechanical-Lab/ dengan cache diabaikan.
+3. Setelah push ke `main`, workflow **Deploy to GitHub Pages** harus hijau dan situs live memuat aset baru. Verifikasi https://for1inrange5.github.io/VirtMech-Lab/ dengan cache diabaikan.
 
 Skrip CDP ad-hoc sebelumnya **tidak** ikut repo (ada di folder temp). Menjadikannya skrip permanen adalah item ROADMAP 0.3.
 

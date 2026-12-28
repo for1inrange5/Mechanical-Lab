@@ -1,4 +1,4 @@
-# ROADMAP.md — Rencana Pengembangan Mechanical-Lab
+# ROADMAP.md — Rencana Pengembangan VirtMech-Lab
 
 > Dokumen hidup. Kerjakan dari atas, satu item per commit/PR bila memungkinkan.
 > Tandai `[x]` hanya jika **kriteria penerimaan** terpenuhi dan sudah diverifikasi di preview/live.

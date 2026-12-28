@@ -1,4 +1,4 @@
-# Mechanical-Lab
+# VirtMech-Lab
 
 Simulasi web interaktif untuk mempelajari konsep dasar teknik mesin (mengacu pada **MIT 2.000 — How and Why Machines Work**): **Control Volume (CV)**, **Control Surface (CS)**, neraca massa, dan **Momentum Flow**.
 
@@ -54,7 +54,7 @@ npm run preview  # menyajikan hasil build secara lokal
 ## Struktur Proyek
 
 ```text
-Mechanical-Lab/
+VirtMech-Lab/
 ├─ index.html                    # Titik masuk Vite (mount #root, font, favicon)
 ├─ package.json
 ├─ vite.config.js                # base './' agar kompatibel dengan GitHub Pages
@@ -108,7 +108,7 @@ Repositori ini otomatis di-build dan di-deploy oleh GitHub Actions setiap kali a
 
 1. Buka **Settings → Pages** di repositori GitHub.
 2. Pada **Build and deployment → Source**, pilih **GitHub Actions**.
-3. Push ke `main` (atau jalankan workflow *Deploy to GitHub Pages* secara manual), lalu situs tersedia di `https://<username>.github.io/Mechanical-Lab/`.
+3. Push ke `main` (atau jalankan workflow *Deploy to GitHub Pages* secara manual), lalu situs tersedia di `https://<username>.github.io/VirtMech-Lab/`.
 
 `base: './'` pada `vite.config.js` membuat aset hasil build tetap dimuat dengan benar saat disajikan dari sub-path repositori.
 
