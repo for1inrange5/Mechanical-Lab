@@ -3,8 +3,8 @@ import { fmt1 } from '../lib/format.js';
 import { applyChartMode, createHistoryChart } from './chart.js';
 import { drawGrid } from './draw.js';
 import { resolveInspect } from './inspect.js';
-import { createHistory, createParticles, createSimState, HISTORY_LENGTH, HYDRAULIC_DEFAULTS, INITIAL_TELEMETRY, JET_ELBOW_DEFAULTS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX2_PRESETS, PUMP_EX3_DEFAULTS, PUMP_EX3_PRESETS, PUMP_PRESETS, ROCKET_DEFAULTS, ROCKET_PRESETS } from './initial.js';
-import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
+import { createHistory, createParticles, createSimState, HISTORY_LENGTH, HYDRAULIC_DEFAULTS, INITIAL_TELEMETRY, JET_ELBOW_DEFAULTS, PLANETARY_DEFAULTS, PLANETARY_PRESETS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX2_PRESETS, PUMP_EX3_DEFAULTS, PUMP_EX3_PRESETS, PUMP_PRESETS, ROCKET_DEFAULTS, ROCKET_PRESETS, SCREW_DEFAULTS, SCREW_PRESETS } from './initial.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePlanetary, computePumpGaugesPower, computePumpMotorPower, computePumpPower, computeScrewPower } from './derive.js';
 import { stepPhysics } from './physics.js';
 import { drawScene } from './scenes.js';
 
@@ -48,6 +48,17 @@ export function useSimulation() {
   const [pumpP1, setPumpP1] = useState(PUMP_EX3_DEFAULTS.p1);
   const [pumpP2, setPumpP2] = useState(PUMP_EX3_DEFAULTS.p2);
   const [pumpP5, setPumpP5] = useState(PUMP_EX3_DEFAULTS.p5);
+  const [planetNs, setPlanetNsState] = useState(PLANETARY_DEFAULTS.ns);
+  const [planetNr, setPlanetNrState] = useState(PLANETARY_DEFAULTS.nr);
+  const [planetOmegaIn, setPlanetOmegaIn] = useState(PLANETARY_DEFAULTS.omegaIn);
+  const [planetTorqueIn, setPlanetTorqueIn] = useState(PLANETARY_DEFAULTS.torqueIn);
+  const [planetLock, setPlanetLock] = useState(PLANETARY_DEFAULTS.lock);
+  const [planetFrame, setPlanetFrame] = useState(PLANETARY_DEFAULTS.frame);
+  const [screwLeadMm, setScrewLeadMm] = useState(SCREW_DEFAULTS.leadMm);
+  const [screwTorque, setScrewTorque] = useState(SCREW_DEFAULTS.torque);
+  const [screwOmega, setScrewOmega] = useState(SCREW_DEFAULTS.omega);
+  const [screwLossPct, setScrewLossPct] = useState(SCREW_DEFAULTS.lossPct);
+  const [screwStretchPct, setScrewStretchPct] = useState(SCREW_DEFAULTS.stretchPct);
   const [fluid, setFluid] = useState('water');
   const [showCS, setShowCS] = useState(true);
   const [showParticles, setShowParticles] = useState(true);
@@ -120,9 +131,13 @@ export function useSimulation() {
     s.pumpP3 = pumpP3; s.pumpP4 = pumpP4; s.pumpArea = pumpArea; s.pumpLossPct = pumpLossPct;
     s.pumpSubMode = pumpSubMode; s.pumpDp = pumpDp; s.pumpDm = pumpDm;
     s.pumpP1 = pumpP1; s.pumpP2 = pumpP2; s.pumpP5 = pumpP5;
+    s.planetNs = planetNs; s.planetNr = planetNr; s.planetOmegaIn = planetOmegaIn;
+    s.planetTorqueIn = planetTorqueIn; s.planetLock = planetLock; s.planetFrame = planetFrame;
+    s.screwLeadMm = screwLeadMm; s.screwTorque = screwTorque; s.screwOmega = screwOmega;
+    s.screwLossPct = screwLossPct; s.screwStretchPct = screwStretchPct;
     s.fluid = fluid; s.showCS = showCS; s.showParticles = showParticles;
     s.showLabels = showLabels; s.focus = focus;
-  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, fluid, showCS, showParticles, showLabels, focus]);
+  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, planetNs, planetNr, planetOmegaIn, planetTorqueIn, planetLock, planetFrame, screwLeadMm, screwTorque, screwOmega, screwLossPct, screwStretchPct, fluid, showCS, showParticles, showLabels, focus]);
 
   const syncTelemetry = useCallback((s) => {
     setTelemetry({
@@ -191,6 +206,22 @@ export function useSimulation() {
       a = mi;
       b = hyd.wheelsTotal;
       c = hyd.imbalance;
+    } else if (m === 'planetary') {
+      const s = simRef.current;
+      const pg = computePlanetary({
+        planetNs: s.planetNs, planetNr: s.planetNr,
+        planetOmegaIn: s.planetOmegaIn, planetTorqueIn: s.planetTorqueIn,
+        planetLock: s.planetLock,
+      });
+      a = pg.omegaS; b = pg.omegaR; c = pg.omegaA;
+    } else if (m === 'screw') {
+      const s = simRef.current;
+      const sc = computeScrewPower({
+        screwLeadMm: s.screwLeadMm, screwTorque: s.screwTorque,
+        screwOmega: s.screwOmega, screwLossPct: s.screwLossPct,
+        screwStretchPct: s.screwStretchPct,
+      });
+      a = sc.pApplied; b = sc.pExert; c = sc.pLoss;
     } else if (m === 'pump') {
       const s = simRef.current;
       if (s.pumpSubMode === 'ex3') {
@@ -367,6 +398,50 @@ export function useSimulation() {
     applyPumpPreset('mit');
   }, [applyPumpPreset, clearInspect]);
 
+  const setPlanetNs = useCallback((raw) => {
+    const nextNs = Math.max(12, Math.min(40, Math.round(raw / 2) * 2));
+    setPlanetNsState(nextNs);
+    simRef.current.planetNs = nextNs;
+    if (simRef.current.planetNr < nextNs + 16) {
+      const minNr = Math.min(100, nextNs + 16);
+      setPlanetNrState(minNr);
+      simRef.current.planetNr = minNr;
+    }
+  }, []);
+
+  const setPlanetNr = useCallback((raw) => {
+    const minNr = simRef.current.planetNs + 16;
+    const nextNr = Math.max(minNr, Math.min(100, Math.round(raw / 2) * 2));
+    setPlanetNrState(nextNr);
+    simRef.current.planetNr = nextNr;
+  }, []);
+
+  const applyPlanetaryPreset = useCallback((presetKey) => {
+    const preset = PLANETARY_PRESETS[presetKey];
+    if (!preset) return;
+    const s = simRef.current;
+    s.planetNs = preset.ns; s.planetNr = preset.nr;
+    s.planetOmegaIn = preset.omegaIn; s.planetTorqueIn = preset.torqueIn;
+    s.planetLock = preset.lock;
+    setPlanetNsState(preset.ns); setPlanetNrState(preset.nr);
+    setPlanetOmegaIn(preset.omegaIn); setPlanetTorqueIn(preset.torqueIn);
+    setPlanetLock(preset.lock);
+    seedHistory('planetary', mIn, mOut, vJet, jetAngle);
+  }, [jetAngle, mIn, mOut, seedHistory, vJet]);
+
+  const applyScrewPreset = useCallback((presetKey) => {
+    const preset = SCREW_PRESETS[presetKey];
+    if (!preset) return;
+    const s = simRef.current;
+    s.screwLeadMm = preset.leadMm; s.screwTorque = preset.torque;
+    s.screwOmega = preset.omega; s.screwLossPct = preset.lossPct;
+    s.screwStretchPct = preset.stretchPct; s.screwStroke = 0.35;
+    setScrewLeadMm(preset.leadMm); setScrewTorque(preset.torque);
+    setScrewOmega(preset.omega); setScrewLossPct(preset.lossPct);
+    setScrewStretchPct(preset.stretchPct);
+    seedHistory('screw', mIn, mOut, vJet, jetAngle);
+  }, [jetAngle, mIn, mOut, seedHistory, vJet]);
+
   const switchScenario = useCallback((nextMode) => {
     setMode(nextMode);
     const s = simRef.current;
@@ -406,12 +481,20 @@ export function useSimulation() {
       applyPumpPreset('mit');
       s.pumpShaftAngle = 0;
       s.pumpMotorAngle = 0;
+    } else if (nextMode === 'planetary') {
+      s.planetFrame = PLANETARY_DEFAULTS.frame;
+      setPlanetFrame(PLANETARY_DEFAULTS.frame);
+      s.planetAngleSun = 0; s.planetAngleArm = 0; s.planetAngleRing = 0; s.planetAngleSpin = 0;
+      applyPlanetaryPreset('caseB');
+    } else if (nextMode === 'screw') {
+      s.screwPhase = 0;
+      applyScrewPreset('real');
     } else {
       s.jetSubMode = 'plate';
       setJetSubModeState('plate');
       setMIn(5.0); setVJet(10.0); setJetAngle(90); seedHistory('jet', 5.0, 5.0, 10.0, 90);
     }
-  }, [applyPumpPreset, clearInspect, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
+  }, [applyPlanetaryPreset, applyPumpPreset, applyScrewPreset, clearInspect, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
 
   const handleReset = useCallback(() => {
     const s = simRef.current;
@@ -449,6 +532,16 @@ export function useSimulation() {
       s.pumpShaftAngle = 0;
       s.pumpMotorAngle = 0;
     }
+    else if (mode === 'planetary') {
+      s.planetFrame = PLANETARY_DEFAULTS.frame;
+      setPlanetFrame(PLANETARY_DEFAULTS.frame);
+      s.planetAngleSun = 0; s.planetAngleArm = 0; s.planetAngleRing = 0; s.planetAngleSpin = 0;
+      applyPlanetaryPreset('caseB');
+    }
+    else if (mode === 'screw') {
+      s.screwPhase = 0;
+      applyScrewPreset('real');
+    }
     else if (mode === 'jet' && jetSubMode === 'elbow') {
       s.elbowVIn = JET_ELBOW_DEFAULTS.vIn;
       s.elbowVOut = JET_ELBOW_DEFAULTS.vOut;
@@ -460,7 +553,7 @@ export function useSimulation() {
       seedHistory('jet', JET_ELBOW_DEFAULTS.mIn, JET_ELBOW_DEFAULTS.mIn, vJet, jetAngle);
     }
     else { setMIn(5.0); setVJet(10.0); setJetAngle(90); seedHistory('jet', 5.0, 5.0, 10.0, 90); }
-  }, [applyPumpPreset, clearInspect, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
+  }, [applyPlanetaryPreset, applyPumpPreset, applyScrewPreset, clearInspect, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
 
   // Keyboard shortcuts (Space, R) — jangan membajak kontrol interaktif atau shortcut browser.
   useEffect(() => {
@@ -493,7 +586,7 @@ export function useSimulation() {
       applyInspectAt(lastPointerRef.current.clientX, lastPointerRef.current.clientY);
     });
     return () => cancelAnimationFrame(raf);
-  }, [applyInspectAt, mode, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
+  }, [applyInspectAt, mode, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, planetNs, planetNr, planetOmegaIn, planetTorqueIn, planetLock, planetFrame, screwLeadMm, screwTorque, screwOmega, screwLossPct, screwStretchPct, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
 
   // Initialize Chart.js once
   useEffect(() => {
@@ -586,6 +679,12 @@ export function useSimulation() {
     pumpLossPct, setPumpLossPct, applyPumpPreset,
     pumpSubMode, setPumpSubMode, pumpDp, setPumpDp, pumpDm, setPumpDm,
     pumpP1, setPumpP1, pumpP2, setPumpP2, pumpP5, setPumpP5,
+    planetNs, setPlanetNs, planetNr, setPlanetNr, planetOmegaIn, setPlanetOmegaIn,
+    planetTorqueIn, setPlanetTorqueIn, planetLock, setPlanetLock,
+    planetFrame, setPlanetFrame, applyPlanetaryPreset,
+    screwLeadMm, setScrewLeadMm, screwTorque, setScrewTorque,
+    screwOmega, setScrewOmega, screwLossPct, setScrewLossPct,
+    screwStretchPct, setScrewStretchPct, applyScrewPreset,
     fluid, setFluid, showCS, setShowCS, showParticles, setShowParticles,
     showLabels, setShowLabels, focus, setFocus,
     telemetry, inspectInfo,

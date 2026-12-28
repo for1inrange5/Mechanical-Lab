@@ -87,6 +87,39 @@ export const PUMP_EX3_PRESETS = {
   closed: { label: 'Loop rapat', ...PUMP_EX3_DEFAULTS, p5: 10.0 },
 };
 
+// Skenario 7: Hubungan roda gigi planet (trik Patrick Petri).
+export const PLANETARY_DEFAULTS = {
+  ns: 20,
+  nr: 60,
+  omegaIn: 100,       // rpm (+ = CCW)
+  torqueIn: 10,       // N·m
+  lock: 'ring',       // 'arm' (Kasus A: reverse) | 'ring' (Kasus B: reduksi) | 'sun' (overdrive)
+  frame: 'ground',    // 'ground' (absolut) | 'arm' (relatif / duduk di atas arm)
+};
+
+export const PLANETARY_PRESETS = {
+  caseA: { label: 'Reverse', ns: 20, nr: 60, omegaIn: 100, torqueIn: 10, lock: 'arm' },
+  caseB: { label: 'Gigi 1', ns: 20, nr: 60, omegaIn: 100, torqueIn: 10, lock: 'ring' },
+  overdrive: { label: 'Overdrive', ns: 20, nr: 60, omegaIn: 100, torqueIn: 10, lock: 'sun' },
+};
+
+// Skenario 8: Mekanisme ulir / lead screw (MIT PSDAM Lab).
+export const SCREW_DEFAULT_OMEGA = 2 * Math.PI; // 1 putaran/detik ≈ 6,28 rad/s
+
+export const SCREW_DEFAULTS = {
+  leadMm: 4.0,              // mm/rev
+  torque: 5.0,              // N·m
+  omega: SCREW_DEFAULT_OMEGA, // rad/s
+  lossPct: 60,              // % rugi gesekan
+  stretchPct: 0,            // % regangan elastis dE_stretch/dt
+};
+
+export const SCREW_PRESETS = {
+  ideal: { label: 'Ideal 0%', leadMm: 4.0, torque: 5.0, omega: SCREW_DEFAULT_OMEGA, lossPct: 0, stretchPct: 0 },
+  real: { label: 'Nyata 60%', leadMm: 4.0, torque: 5.0, omega: SCREW_DEFAULT_OMEGA, lossPct: 60, stretchPct: 0 },
+  fine: { label: 'Lead 2 mm', leadMm: 2.0, torque: 5.0, omega: SCREW_DEFAULT_OMEGA, lossPct: 60, stretchPct: 0 },
+};
+
 export const INITIAL_TELEMETRY = {
   time: 0,
   mStored: 45.0,
@@ -128,6 +161,14 @@ export function createSimState() {
     pumpSubMode: 'ex1', pumpDp: PUMP_EX2_DEFAULTS.dp, pumpDm: PUMP_EX2_DEFAULTS.dm,
     pumpP1: PUMP_EX3_DEFAULTS.p1, pumpP2: PUMP_EX3_DEFAULTS.p2, pumpP5: PUMP_EX3_DEFAULTS.p5,
     pumpShaftAngle: 0.0, pumpMotorAngle: 0.0, pumpPistonPos: 0.28,
+    planetNs: PLANETARY_DEFAULTS.ns, planetNr: PLANETARY_DEFAULTS.nr,
+    planetOmegaIn: PLANETARY_DEFAULTS.omegaIn, planetTorqueIn: PLANETARY_DEFAULTS.torqueIn,
+    planetLock: PLANETARY_DEFAULTS.lock, planetFrame: PLANETARY_DEFAULTS.frame,
+    planetAngleSun: 0.0, planetAngleArm: 0.0, planetAngleRing: 0.0, planetAngleSpin: 0.0,
+    screwLeadMm: SCREW_DEFAULTS.leadMm, screwTorque: SCREW_DEFAULTS.torque,
+    screwOmega: SCREW_DEFAULTS.omega, screwLossPct: SCREW_DEFAULTS.lossPct,
+    screwStretchPct: SCREW_DEFAULTS.stretchPct,
+    screwPhase: 0.0, screwStroke: 0.35,
     fluid: 'water', showCS: true, showParticles: true, showLabels: true, focus: 'both',
     hoverTarget: null, hoverId: null, overflowing: false, empty: false, chartTickAccum: 0,
     csRect: { x: 0, y: 0, w: 0, h: 0 },

@@ -8,10 +8,57 @@ export default function KpiStrip({
   hyd, hydLeak, hydAirBubble,
   rocketMass, rocketVel, rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketBurnout, rocketMdotEff,
   pump, pumpSubMode, pumpEx2, pumpEx3,
+  planetary, screw,
 }) {
   return (
     <section className="grid grid-cols-2 auto-rows-fr lg:grid-cols-4 gap-2 sm:gap-4">
-      {mode === 'pump' && pumpSubMode === 'ex2' ? (
+      {mode === 'planetary' ? (
+        <>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Output {planetary.outputName} <Tex math={planetary.outputName === 'Ring' ? '\\omega_r' : '\\omega_a'} className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${planetary.omegaOut < -0.05 ? 'text-amberTone' : 'text-accent'}`}>{fmtSigned1(planetary.omegaOut)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · {Math.abs(planetary.omegaOut) < 0.05 ? 'diam' : planetary.omegaOut > 0 ? 'CCW (searah)' : 'CW (berbalik)'}</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Rasio <Tex math="\omega_{\text{out}}/\omega_{\text{in}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{planetary.ratio.toFixed(2).replace('.', ',')}×</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kunci {planetary.lockedName} · −N_s/N_r = {(-planetary.ns / planetary.nr).toFixed(2).replace('.', ',')}</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Torsi output <Tex math="\tau_{\text{out}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-pos">{fmt1(planetary.torqueOut)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">N·m · {fmt1(planetary.torqueMult)}× torsi input</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Planet <Tex math="\omega_p" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmtSigned1(planetary.omegaP)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · N_p = {planetary.np} gigi</div>
+          </div>
+        </>
+      ) : mode === 'screw' ? (
+        <>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Laju maju <Tex math="v" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-accent">{fmt2(screw.vMmS)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">mm/s · {fmt4(screw.vMs)} m/s</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Daya masuk <Tex math="P_{\text{applied}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-pos">{fmt1(screw.pApplied)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">W · berguna {fmt1(screw.pExert)} W</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Gaya dorong <Tex math="F_{\text{exert}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmtInt(screw.fExert)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">N · ≈ {fmtInt(screw.kgfExert)} kgf (ideal {fmtInt(screw.fIdeal)})</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Rugi gesekan <Tex math="P_{\text{loss}}" className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${screw.selfLocking ? 'text-neg' : 'text-inkPrimary'}`}>{fmt1(screw.pLoss)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">W · {screw.lossPct}% · {screw.selfLocking ? 'self-locking' : 'non-self-lock'}</div>
+          </div>
+        </>
+      ) : mode === 'pump' && pumpSubMode === 'ex2' ? (
         <>
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Putaran motor <Tex math="\omega_m" className="text-inkPrimary" /></div>

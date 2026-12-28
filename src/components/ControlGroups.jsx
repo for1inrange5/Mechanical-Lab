@@ -1,6 +1,6 @@
 import { FLUIDS } from '../data/fluids.js';
 import { fmt1, fmt2, fmtInt, fmtSigned1 } from '../lib/format.js';
-import { PUMP_EX2_PRESETS, PUMP_EX3_PRESETS, PUMP_MIT_OMEGA_RPM, PUMP_PRESETS, ROCKET_PRESETS } from '../simulation/initial.js';
+import { PLANETARY_PRESETS, PUMP_EX2_PRESETS, PUMP_EX3_PRESETS, PUMP_MIT_OMEGA_RPM, PUMP_PRESETS, ROCKET_PRESETS, SCREW_DEFAULT_OMEGA, SCREW_PRESETS } from '../simulation/initial.js';
 import Tex from './Tex.jsx';
 
 // Grup kontrol yang dipakai bersama oleh Sidebar desktop dan panel kontrol mobile.
@@ -19,14 +19,26 @@ export function ScenarioControls({ sim, mOutEff }) {
     pumpLossPct, setPumpLossPct, applyPumpPreset,
     pumpSubMode, setPumpSubMode, pumpDp, setPumpDp, pumpDm, setPumpDm,
     pumpP1, setPumpP1, pumpP2, setPumpP2, pumpP5, setPumpP5,
+    planetNs, setPlanetNs, planetNr, setPlanetNr, planetOmegaIn, setPlanetOmegaIn,
+    planetTorqueIn, setPlanetTorqueIn, planetLock, setPlanetLock,
+    planetFrame, setPlanetFrame, applyPlanetaryPreset,
+    screwLeadMm, setScrewLeadMm, screwTorque, setScrewTorque,
+    screwOmega, setScrewOmega, screwLossPct, setScrewLossPct,
+    screwStretchPct, setScrewStretchPct, applyScrewPreset,
   } = sim;
 
   const isExactMitOmega = Math.abs(pumpOmegaRpm - PUMP_MIT_OMEGA_RPM) < 0.01;
+  const isExactTwoPi = Math.abs(screwOmega - SCREW_DEFAULT_OMEGA) < 0.02;
+  const planetNp = Math.round((planetNr - planetNs) / 2);
 
   return (
     <div className="flex flex-col gap-3.5">
       <div className="text-[12px] text-inkMuted px-1">
-        {mode === 'pump'
+        {mode === 'planetary'
+          ? 'Parameter roda gigi planet'
+          : mode === 'screw'
+            ? 'Parameter mekanisme ulir (Lead Screw)'
+            : mode === 'pump'
           ? (pumpSubMode === 'ex2'
             ? 'Parameter pompa, motor & silinder (Ex II)'
             : pumpSubMode === 'ex3'
@@ -60,7 +72,7 @@ export function ScenarioControls({ sim, mOutEff }) {
         </div>
       )}
 
-      {mode !== 'rocket' && mode !== 'pump' && (
+      {mode !== 'rocket' && mode !== 'pump' && mode !== 'planetary' && mode !== 'screw' && (
         <div className="flex flex-col gap-1.5 px-1">
           <div className="flex items-center justify-between text-[13px]">
             <label htmlFor="sliderIn" className="text-inkSecondary">
@@ -70,6 +82,132 @@ export function ScenarioControls({ sim, mOutEff }) {
           </div>
           <input id="sliderIn" type="range" min="0" max="15" step="0.5" value={mIn} onChange={(e) => setMIn(parseFloat(e.target.value))} />
         </div>
+      )}
+
+      {mode === 'planetary' && (
+        <>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="text-[13px] text-inkSecondary">Komponen dikunci (<Tex math="\omega = 0" />)</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[['arm', 'Arm'], ['ring', 'Ring'], ['sun', 'Sun']].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={planetLock === k}
+                  onClick={() => setPlanetLock(k)}
+                  className={`surface-raised h-10 lg:h-8 px-1.5 text-[12px] ${planetLock === k ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+                >{lbl}</button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="text-[13px] text-inkSecondary">Kerangka pandang</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                aria-pressed={planetFrame === 'ground'}
+                onClick={() => setPlanetFrame('ground')}
+                className={`surface-raised h-10 lg:h-8 px-2 text-[12px] ${planetFrame === 'ground' ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+              >Acuan tanah</button>
+              <button
+                type="button"
+                aria-pressed={planetFrame === 'arm'}
+                onClick={() => setPlanetFrame('arm')}
+                className={`surface-raised h-10 lg:h-8 px-2 text-[12px] ${planetFrame === 'arm' ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+              >Duduk di arm</button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderPlanetNs" className="text-inkSecondary">Gigi Sun <Tex math="N_s" /></label>
+              <span className="font-mono text-pos tabular-nums">{planetNs}</span>
+            </div>
+            <input id="sliderPlanetNs" type="range" min="12" max="40" step="2" value={planetNs} onChange={(e) => setPlanetNs(parseInt(e.target.value, 10))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderPlanetNr" className="text-inkSecondary">Gigi Ring <Tex math="N_r" /></label>
+              <span className="font-mono text-accent tabular-nums">{planetNr}</span>
+            </div>
+            <input id="sliderPlanetNr" type="range" min={planetNs + 16} max="100" step="2" value={planetNr} onChange={(e) => setPlanetNr(parseInt(e.target.value, 10))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderPlanetOmega" className="text-inkSecondary">Input <Tex math="\omega_{\text{in}}" /></label>
+              <span className="font-mono text-pos tabular-nums">{fmtSigned1(planetOmegaIn)} rpm</span>
+            </div>
+            <input id="sliderPlanetOmega" type="range" min="-200" max="200" step="10" value={planetOmegaIn} onChange={(e) => setPlanetOmegaIn(parseFloat(e.target.value))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderPlanetTorque" className="text-inkSecondary">Torsi input <Tex math="\tau_{\text{in}}" /></label>
+              <span className="font-mono text-amberTone tabular-nums">{fmt1(planetTorqueIn)} N·m</span>
+            </div>
+            <input id="sliderPlanetTorque" type="range" min="1" max="50" step="1" value={planetTorqueIn} onChange={(e) => setPlanetTorqueIn(parseFloat(e.target.value))} />
+          </div>
+          <div className="flex flex-col gap-2 px-1">
+            <div className="text-[12px] text-inkMuted">Contoh kasus</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPlanetaryPreset('caseA')}>{PLANETARY_PRESETS.caseA.label}</button>
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPlanetaryPreset('caseB')}>{PLANETARY_PRESETS.caseB.label}</button>
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPlanetaryPreset('overdrive')}>{PLANETARY_PRESETS.overdrive.label}</button>
+            </div>
+          </div>
+          <div className="text-[11.5px] font-mono text-inkMuted px-1 leading-snug">
+            N_p = (N_r − N_s)/2 = {planetNp} gigi · + = CCW
+          </div>
+        </>
+      )}
+
+      {mode === 'screw' && (
+        <>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderScrewLead" className="text-inkSecondary">Lead <Tex math="l" /></label>
+              <span className="font-mono text-accent tabular-nums">{fmt1(screwLeadMm)} mm</span>
+            </div>
+            <input id="sliderScrewLead" type="range" min="1" max="20" step="0.5" value={screwLeadMm} onChange={(e) => setScrewLeadMm(parseFloat(e.target.value))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderScrewTorque" className="text-inkSecondary">Torsi <Tex math="T_{\text{applied}}" /></label>
+              <span className="font-mono text-pos tabular-nums">{fmt1(screwTorque)} N·m</span>
+            </div>
+            <input id="sliderScrewTorque" type="range" min="0.5" max="30" step="0.5" value={screwTorque} onChange={(e) => setScrewTorque(parseFloat(e.target.value))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderScrewOmega" className="text-inkSecondary">Putaran <Tex math="\omega" /></label>
+              <span className="font-mono text-pos tabular-nums">{isExactTwoPi ? '2π' : fmt2(screwOmega)} rad/s</span>
+            </div>
+            <input id="sliderScrewOmega" type="range" min="0" max="25" step="0.1" value={screwOmega} onChange={(e) => setScrewOmega(parseFloat(e.target.value))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderScrewLoss" className="text-inkSecondary">Rugi gesekan <Tex math="P_{\text{loss}}" /></label>
+              <span className={`font-mono tabular-nums ${screwLossPct >= 50 ? 'text-neg' : 'text-inkMuted'}`}>{screwLossPct}%</span>
+            </div>
+            <input id="sliderScrewLoss" type="range" min="0" max="85" step="5" value={screwLossPct} onChange={(e) => setScrewLossPct(parseInt(e.target.value, 10))} />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <label htmlFor="sliderScrewStretch" className="text-inkSecondary">Regangan <Tex math="\frac{dE_{\text{stretch}}}{dt}" /></label>
+              <span className="font-mono text-accent tabular-nums">{screwStretchPct}%</span>
+            </div>
+            <input id="sliderScrewStretch" type="range" min="0" max="30" step="5" value={screwStretchPct} onChange={(e) => setScrewStretchPct(parseInt(e.target.value, 10))} />
+          </div>
+          <div className="flex flex-col gap-2 px-1">
+            <div className="text-[12px] text-inkMuted">Contoh kasus</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyScrewPreset('ideal')}>{SCREW_PRESETS.ideal.label}</button>
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyScrewPreset('real')}>{SCREW_PRESETS.real.label}</button>
+              <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyScrewPreset('fine')}>{SCREW_PRESETS.fine.label}</button>
+            </div>
+          </div>
+          <div className="text-[11.5px] font-mono text-inkMuted px-1 leading-snug">
+            Self-locking umum saat rugi gesekan ≥ 50%
+          </div>
+        </>
       )}
 
       {mode === 'pump' && (

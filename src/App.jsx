@@ -20,10 +20,12 @@ export default function App() {
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
     pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct,
     pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5,
+    planetNs, planetNr, planetOmegaIn, planetTorqueIn, planetLock,
+    screwLeadMm, screwTorque, screwOmega, screwLossPct, screwStretchPct,
   } = sim;
   const {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta,
-    hyd, elbow, pump, pumpEx2, pumpEx3,
+    hyd, elbow, pump, pumpEx2, pumpEx3, planetary, screw,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain,
     fluidObj, concept,
@@ -35,6 +37,8 @@ export default function App() {
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
     pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct,
     pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5,
+    planetNs, planetNr, planetOmegaIn, planetTorqueIn, planetLock,
+    screwLeadMm, screwTorque, screwOmega, screwLossPct, screwStretchPct,
   });
 
   // Di mobile, pindah skenario lewat tab atas selalu membawa pengguna kembali ke kanvas.
@@ -93,6 +97,8 @@ export default function App() {
           pumpSubMode={pumpSubMode}
           pumpEx2={pumpEx2}
           pumpEx3={pumpEx3}
+          planetary={planetary}
+          screw={screw}
         />
 
         {/* Di mobile: kanvas sticky + kontrol inline di bawahnya. Di desktop: kolom biasa (lg:contents). */}
@@ -151,6 +157,8 @@ export default function App() {
             pumpSubMode={pumpSubMode}
             pumpEx2={pumpEx2}
             pumpEx3={pumpEx3}
+            planetary={planetary}
+            screw={screw}
           />
         </section>
 

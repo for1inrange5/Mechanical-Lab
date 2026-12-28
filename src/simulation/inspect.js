@@ -651,7 +651,88 @@ const pump = {
     },
 };
 
-const INFO = { tank, hydraulic, moving, jet, elbow, rocket, pump };
+const planetary = {
+  sun: (s) => ({
+    title: `Sun gear (N_s = ${s.planetNs})`,
+    body: s.planetLock === 'sun'
+      ? 'Roda gigi pusat sedang dikunci diam (ω_s = 0) untuk mode overdrive.'
+      : 'Roda gigi pusat di tengah. Pada kondisi arm diam, sun mendorong planet berlawanan arah.',
+  }),
+  planet: (s) => ({
+    title: `Planet gear (N_p = ${(s.planetNr - s.planetNs) / 2})`,
+    body: 'Roda gigi perantara (idler) yang mengait sun di dalam dan ring di luar. Saat arm diam, planet hanya berputar di tempat; saat arm berputar, planet ikut mengorbit.',
+  }),
+  ring: (s) => ({
+    title: `Ring gear (N_r = ${s.planetNr})`,
+    body: s.planetLock === 'ring'
+      ? 'Cincin luar bergigi dalam sedang dikunci diam (ω_r = 0) untuk mode reduksi (gigi 1).'
+      : 'Cincin luar dengan gigi di sisi dalam. Karena mengait sisi luar planet, arah putarnya berlawanan dengan sun saat arm diam.',
+  }),
+  arm: (s) => ({
+    title: 'Arm / carrier',
+    body: s.planetLock === 'arm'
+      ? 'Rangka segitiga pemegang poros planet sedang dikunci diam (ω_a = 0) untuk mode reverse.'
+      : s.planetFrame === 'arm'
+        ? 'Dalam kerangka “Duduk di arm”, carrier tampak diam (ω′_a = 0) sehingga rasio relatif kembali sederhana: ω′_r / ω′_s = −N_s / N_r.'
+        : 'Rangka segitiga pemegang poros planet; berputar pada kecepatan ω_a dan menjadi output reduksi pada Kasus B.',
+  }),
+  groundLock: {
+    title: 'Pengunci rangka (grounded)',
+    body: 'Simbol komponen yang dibaut diam ke bodi mesin (ω absolut = 0). Ganti komponen terkunci lewat panel kontrol.',
+  },
+  framePill: (s) => s.planetFrame === 'arm'
+    ? {
+      title: 'Kerangka relatif: Duduk di arm',
+      body: 'Trik Patrick Petri: kurangi semua kecepatan sudut sebesar ω_a agar carrier diam dan planetary gear mudah dianalisis seperti roda gigi tetap.',
+    }
+    : {
+      title: 'Kerangka absolut: Acuan tanah',
+      body: 'Semua kecepatan sudut (ω_s, ω_p, ω_r, ω_a) diamati terhadap tanah/rangka mesin yang diam.',
+    },
+};
+
+const screw = {
+  cv: {
+    title: 'Control Volume (CV) · screw + nut',
+    body: 'Batas sistem membungkus poros berulir dan mur diam; seluruh daya torsi masuk terbagi ke gaya dorong keluar, gesekan, dan regangan elastis.',
+    highlight: 'cv',
+  },
+  cs: {
+    title: 'Control Surface (CS) · mekanisme ulir',
+    body: 'Permukaan imajiner tempat daya rotasi (P_applied) masuk dari kanan dan daya dorong lurus (P_exert) keluar di kiri.',
+    highlight: 'cs',
+  },
+  nut: {
+    title: 'Nut berulir dalam (grounded)',
+    body: 'Mur ditahan diam pada rangka mesin sehingga ketika poros berulir diputar, poros ikut bergeser maju-mundur.',
+  },
+  shaft: {
+    title: 'Shaft berulir luar (screw)',
+    body: 'Poros berulir yang berputar dengan kecepatan sudut ω dan bergeser lurus dengan kecepatan v = (ω / 2π) · l.',
+  },
+  leadDim: (s) => ({
+    title: `Lead (l = ${s.screwLeadMm.toFixed(1).replace('.', ',')} mm)`,
+    body: 'Jarak gerak lurus poros dalam satu putaran penuh (2π rad). Pada ulir tunggal, nilai lead sama dengan pitch antar puncak ulir.',
+  }),
+  torqueIn: {
+    title: 'Daya masuk (P_applied = T_applied · ω)',
+    body: 'Torsi dan kecepatan putar yang diberikan motor atau tangan ke ujung kanan poros ulir.',
+  },
+  forceOut: {
+    title: 'Gaya dorong keluar (F_exert)',
+    body: 'Gaya aksial berguna di ujung poros: F_exert = P_exert / v. Makin kecil lead, makin besar keuntungan mekanisnya.',
+  },
+  vArrow: {
+    title: 'Kecepatan maju poros (v)',
+    body: 'Hubungan kinematik langsung dari ulir: v = (ω / 2π) · l.',
+  },
+  powerBar: {
+    title: 'Alokasi neraca daya ulir',
+    body: 'Perbandingan real-time porsi daya masuk (P_applied) yang menjadi kerja berguna (P_exert), rugi gesekan (P_loss), dan energi regangan poros (dE_stretch/dt).',
+  },
+};
+
+const INFO = { tank, hydraulic, moving, jet, elbow, rocket, pump, planetary, screw };
 
 function infoBucket(s) {
   return (s.mode === 'jet' && s.jetSubMode === 'elbow') ? 'elbow' : s.mode;

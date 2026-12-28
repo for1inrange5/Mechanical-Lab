@@ -123,7 +123,7 @@ Prinsip pemilihan: **benar dulu, jelas kedua, kaya ketiga.** Jangan mengerjakan 
 ## Fase 3 — Konten & jangkauan
 
 - [ ] **3.1 Skenario ke-5**
-  - *Progres:* skenario ke-5 **Roket (Moving CV)** sudah ditambahkan (fisika 1D vertikal ideal, toggle Acuan roket vs tanah, chart 2 sumbu, preset Roket ringan/berat, inspeksi hover/tap semua label & komponen), skenario 4 memiliki sub-mode **Belokan pipa (elbow)** 2D (`F = ṁ(v_out − v_in)` untuk 45°/90°/135° dengan `v_in`/`v_out` terpisah) di samping **Jet ke pelat**, dan skenario ke-6 **Pompa & silinder (Power Balance)** kini memiliki tiga sub-mode Contoh I–III MIT PSDAM Lab (**Ex I** pompa & silinder, **Ex II** pompa, motor, & silinder dengan kontinuitas debit `Q`, dan **Ex III** gauge `p₁–p₅` + CS lokal pompa & audit `P_sisa`). Refaktor registri skenario dari 0.4 dan e2e permanen dari 0.3 masih terbuka.
+  - *Progres:* skenario ke-5 **Roket (Moving CV)** sudah ditambahkan, skenario 4 memiliki sub-mode **Belokan pipa (elbow)** 2D di samping **Jet ke pelat**, skenario ke-6 **Pompa & silinder (Power Balance)** memiliki tiga sub-mode Contoh I–III MIT PSDAM Lab, dan skenario ke-7 **Roda gigi planet (Planetary Gear)** serta ke-8 **Mekanisme ulir (Lead Screw)** juga telah ditambahkan. Refaktor registri skenario dari 0.4 dan e2e permanen dari 0.3 masih terbuka.
   - Usulan awal: "Turbin/energi aliran" atau "Cabang pipa (junction)". Manfaatkan registri skenario dari 0.4.
   - *Kriteria:* ikon, konsep, persamaan, preset, dan e2e diperluas; tidak merusak 4 skenario lama.
 

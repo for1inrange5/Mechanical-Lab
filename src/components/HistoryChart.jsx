@@ -8,10 +8,14 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', pumpSubMode =
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
           <h2 className="text-[15px] font-medium text-inkPrimary">
-            {mode === 'pump' ? 'Riwayat neraca daya (Power Balance)' : mode === 'rocket' ? 'Riwayat dorongan, kecepatan, dan massa roket' : isElbow ? 'Riwayat komponen gaya pada belokan pipa' : mode === 'jet' ? 'Riwayat momentum pada pelat/sudu' : mode === 'hydraulic' ? 'Riwayat neraca manifold 4 roda' : mode === 'moving' ? 'Riwayat aliran pada silinder' : 'Riwayat neraca massa'}
+            {mode === 'planetary' ? 'Riwayat kecepatan sudut planetary gear' : mode === 'screw' ? 'Riwayat neraca daya mekanisme ulir' : mode === 'pump' ? 'Riwayat neraca daya (Power Balance)' : mode === 'rocket' ? 'Riwayat dorongan, kecepatan, dan massa roket' : isElbow ? 'Riwayat komponen gaya pada belokan pipa' : mode === 'jet' ? 'Riwayat momentum pada pelat/sudu' : mode === 'hydraulic' ? 'Riwayat neraca manifold 4 roda' : mode === 'moving' ? 'Riwayat aliran pada silinder' : 'Riwayat neraca massa'}
           </h2>
           <p className="text-[12px] text-inkMuted mt-0.5">
-            {mode === 'pump'
+            {mode === 'planetary'
+              ? 'Kecepatan absolut sun (ω_s), ring (ω_r), dan arm (ω_a) dalam rpm (positif = CCW)'
+              : mode === 'screw'
+                ? 'Daya masuk (P_applied), kerja dorong keluar (P_exert), dan rugi gesekan (P_loss) dalam Watt'
+                : mode === 'pump'
               ? (isPumpMulti
                 ? 'Daya poros pompa (P_in), daya motor (P_motor), dan daya silinder (P_cyl) dalam in·lbf/s'
                 : 'Daya poros masuk (P_in), daya mekanik piston keluar (P_out), dan rugi daya (P_loss) dalam in·lbf/s')
@@ -27,7 +31,19 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', pumpSubMode =
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-inkSecondary">
-          {mode === 'pump' ? (
+          {mode === 'planetary' ? (
+            <>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="\omega_s" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="\omega_r" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="\omega_a" /></span>
+            </>
+          ) : mode === 'screw' ? (
+            <>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="P_{\text{applied}}" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="P_{\text{exert}}" /></span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-neg inline-block"></span><Tex math="P_{\text{loss}}" /></span>
+            </>
+          ) : mode === 'pump' ? (
             isPumpMulti ? (
               <>
                 <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="P_{\text{in}}" /></span>

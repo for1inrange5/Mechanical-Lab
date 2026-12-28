@@ -15,11 +15,21 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
           <span className="sm:hidden text-inkMuted truncate">Ketuk label/skema untuk info</span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-3.5 text-[12px] text-inkMuted shrink-0">
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 bg-accent/25 border border-accent/60 rounded-[2px]"></span>CV</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-accent"></span>CS</span>
-          {mode === 'jet' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Momentum</span>}
-          {mode === 'rocket' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Dorong</span>}
-          {mode === 'pump' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-pos"></span>Daya</span>}
+          {mode === 'planetary' ? (
+            <>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-pos"></span>Sun</span>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Planet</span>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-accent"></span>Ring/Arm</span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 bg-accent/25 border border-accent/60 rounded-[2px]"></span>CV</span>
+              <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-accent"></span>CS</span>
+              {mode === 'jet' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Momentum</span>}
+              {mode === 'rocket' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Dorong</span>}
+              {(mode === 'pump' || mode === 'screw') && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-pos"></span>Daya</span>}
+            </>
+          )}
         </div>
       </div>
       <div className="canvas-stage relative w-full h-[300px] sm:h-[400px]">

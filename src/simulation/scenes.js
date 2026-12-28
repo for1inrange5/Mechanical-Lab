@@ -2,7 +2,7 @@
 import { FLUIDS } from '../data/fluids.js';
 import { fmt1, fmt4, fmtFlow, fmtInt, fmtSigned1 } from '../lib/format.js';
 import { drawArrow, drawCSBox, drawDottedText } from './draw.js';
-import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePlanetary, computePumpGaugesPower, computePumpMotorPower, computePumpPower, computeScrewPower } from './derive.js';
 import { drawHoverHighlight, markLabel, markPart, markTextLabel, mathTagWithInspect, resetInspect, tagWithInspect } from './inspect.js';
 
 export function drawTankScene(ctx, s, parts, viewW, viewH) {
@@ -2687,6 +2687,438 @@ function drawPumpMotorScene(ctx, s, parts, viewW, viewH) {
   }
 }
 
+// Helper menggambar profil gigi roda gigi luar (sun / planet).
+function drawExternalGear(ctx, cx, cy, teeth, pitchR, mod, rot, fill, stroke) {
+  const add = mod * 0.68;
+  const ded = mod * 0.85;
+  const rOut = pitchR + add;
+  const rRoot = Math.max(4, pitchR - ded);
+  const step = (Math.PI * 2) / teeth;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.14;
+    const a2 = a0 + step * 0.27;
+    const a3 = a0 + step * 0.52;
+    const a4 = a0 + step * 0.65;
+    if (i === 0) ctx.moveTo(Math.cos(a0) * rRoot, Math.sin(a0) * rRoot);
+    else ctx.lineTo(Math.cos(a0) * rRoot, Math.sin(a0) * rRoot);
+    ctx.lineTo(Math.cos(a1) * rRoot, Math.sin(a1) * rRoot);
+    ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+    ctx.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
+    ctx.lineTo(Math.cos(a4) * rRoot, Math.sin(a4) * rRoot);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Helper menggambar ring gear bergigi di sisi dalam.
+function drawInternalRingGear(ctx, cx, cy, teeth, pitchR, mod, rot, fill, stroke) {
+  const add = mod * 0.64;
+  const ded = mod * 0.85;
+  const rToothTip = pitchR - add;
+  const rRoot = pitchR + ded;
+  const rOuter = rRoot + Math.max(8, mod * 2.2);
+  const step = (Math.PI * 2) / teeth;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.beginPath();
+  ctx.arc(0, 0, rOuter, 0, Math.PI * 2, false);
+  for (let i = teeth - 1; i >= 0; i--) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.14;
+    const a2 = a0 + step * 0.27;
+    const a3 = a0 + step * 0.52;
+    const a4 = a0 + step * 0.65;
+    if (i === teeth - 1) ctx.moveTo(Math.cos(a4) * rRoot, Math.sin(a4) * rRoot);
+    ctx.lineTo(Math.cos(a3) * rToothTip, Math.sin(a3) * rToothTip);
+    ctx.lineTo(Math.cos(a2) * rToothTip, Math.sin(a2) * rToothTip);
+    ctx.lineTo(Math.cos(a1) * rRoot, Math.sin(a1) * rRoot);
+    ctx.lineTo(Math.cos(a0) * rRoot, Math.sin(a0) * rRoot);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill('evenodd');
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawPlanetaryScene(ctx, s, _parts, viewW, viewH) {
+  const narrow = viewW < 560;
+  const veryShort = viewH < 285;
+  const pg = computePlanetary({
+    planetNs: s.planetNs, planetNr: s.planetNr,
+    planetOmegaIn: s.planetOmegaIn, planetTorqueIn: s.planetTorqueIn,
+    planetLock: s.planetLock,
+  });
+  const isArmFrame = s.planetFrame === 'arm';
+  const wSDisp = isArmFrame ? pg.omegaSRel : pg.omegaS;
+  const wRDisp = isArmFrame ? pg.omegaRRel : pg.omegaR;
+  const wADisp = isArmFrame ? 0 : pg.omegaA;
+  const wPDisp = isArmFrame ? pg.omegaPRel : pg.omegaP;
+
+  const cx = narrow ? viewW * 0.5 : Math.max(185, viewW * 0.34);
+  const cy = narrow ? (veryShort ? viewH * 0.48 : viewH * 0.47) : viewH * 0.51;
+  const maxOuterR = narrow
+    ? Math.min(viewW * 0.34, viewH * 0.33)
+    : Math.min(viewW * 0.25, viewH * 0.42);
+  const rR = maxOuterR * 0.84;
+  const mod = (2 * rR) / pg.nr;
+  const rS = (mod * pg.ns) / 2;
+  const rP = (mod * pg.np) / 2;
+  const rOrbit = rS + rP;
+  const rOuter = rR + mod * 0.85 + Math.max(8, mod * 2.2);
+
+  markPart(s, 'ring', { x: cx - rOuter, y: cy - rOuter, w: rOuter * 2, h: rOuter * 2 });
+  markPart(s, 'sun', { x: cx - rS - 4, y: cy - rS - 4, w: (rS + 4) * 2, h: (rS + 4) * 2 }, { x: cx - rS - 4, y: cy - rS - 4, w: (rS + 4) * 2, h: (rS + 4) * 2 }, 'fg');
+
+  drawInternalRingGear(
+    ctx, cx, cy, pg.nr, rR, mod, s.planetAngleRing,
+    'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.82)',
+  );
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rOrbit, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  const sunRel = s.planetAngleSun - s.planetAngleArm;
+  const planetSpinRel = -(pg.ns / pg.np) * sunRel;
+  const planetCenters = [];
+  for (let k = 0; k < 3; k++) {
+    const theta = s.planetAngleArm + (k * Math.PI * 2) / 3;
+    const px = cx + Math.cos(theta) * rOrbit;
+    const py = cy + Math.sin(theta) * rOrbit;
+    planetCenters.push({ x: px, y: py, theta });
+    const phase = theta + planetSpinRel + (pg.ns / pg.np) * ((k * Math.PI * 2) / 3) + Math.PI / pg.np;
+    drawExternalGear(
+      ctx, px, py, pg.np, rP, mod, phase,
+      'rgba(217, 155, 38, 0.22)', '#d99b26',
+    );
+    markPart(s, 'planet', { x: px - rP - 2, y: py - rP - 2, w: (rP + 2) * 2, h: (rP + 2) * 2 }, { x: px - rP - 2, y: py - rP - 2, w: (rP + 2) * 2, h: (rP + 2) * 2 }, 'fg');
+  }
+
+  drawExternalGear(
+    ctx, cx, cy, pg.ns, rS, mod, s.planetAngleSun,
+    'rgba(76, 195, 138, 0.24)', '#4cc38a',
+  );
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+  ctx.lineWidth = narrow ? 2 : 2.6;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(planetCenters[0].x, planetCenters[0].y);
+  ctx.lineTo(planetCenters[1].x, planetCenters[1].y);
+  ctx.lineTo(planetCenters[2].x, planetCenters[2].y);
+  ctx.closePath();
+  ctx.stroke();
+  for (const pc of planetCenters) {
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = '#ededed';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(pc.x, pc.y, narrow ? 3.5 : 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#141417';
+  ctx.strokeStyle = pg.lock === 'sun' ? '#e5484d' : '#ededed';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, narrow ? 5.5 : 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  markPart(s, 'arm', { x: cx - 18, y: cy - 18, w: 36, h: 36 });
+
+  const drawLockTab = (lx, ly) => {
+    ctx.save();
+    ctx.fillStyle = '#e5484d';
+    ctx.strokeStyle = '#141417';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(lx, ly, narrow ? 4 : 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(229, 72, 77, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(lx - 7, ly + 8);
+    ctx.lineTo(lx + 7, ly + 8);
+    ctx.stroke();
+    ctx.restore();
+    markLabel(s, 'groundLock', { x: lx - 8, y: ly - 7, w: 16, h: 18 }, 4, 4);
+  };
+  if (pg.lock === 'ring') drawLockTab(cx, cy - rOuter + 2);
+  else if (pg.lock === 'arm') drawLockTab(planetCenters[0].x, planetCenters[0].y - 1);
+  else drawLockTab(cx, cy);
+
+  tagWithInspect(
+    ctx, s, 'framePill', 12, 18,
+    isArmFrame ? 'Acuan: Duduk di arm (ω′_a = 0)' : 'Acuan: Tanah (absolut)',
+    isArmFrame ? '#d99b26' : '#38bdf8', 'left',
+  );
+
+  const dirLabel = (w) => (Math.abs(w) < 0.05 ? 'diam' : w > 0 ? 'CCW' : 'CW');
+  const rows = [
+    { id: 'ring', title: `Ring gear (N_r = ${pg.nr})`, sub: `${fmtSigned1(wRDisp)} rpm · ${dirLabel(wRDisp)}`, color: '#38bdf8', locked: pg.lock === 'ring' },
+    { id: 'planet', title: `Planet gears (N_p = ${pg.np})`, sub: `${fmtSigned1(wPDisp)} rpm · ${dirLabel(wPDisp)}`, color: '#d99b26', locked: false },
+    { id: 'arm', title: 'Arm / carrier', sub: `${fmtSigned1(wADisp)} rpm · ${dirLabel(wADisp)}`, color: '#60a5fa', locked: pg.lock === 'arm' },
+    { id: 'sun', title: `Sun gear (N_s = ${pg.ns})`, sub: `${fmtSigned1(wSDisp)} rpm · ${dirLabel(wSDisp)}`, color: '#4cc38a', locked: pg.lock === 'sun' },
+  ];
+
+  if (s.showLabels && !narrow) {
+    const rx = Math.max(cx + rOuter + 38, viewW * 0.56);
+    const rw = Math.min(310, viewW - rx - 22);
+    const startY = cy - 92;
+    const rowH = 54;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const ry = startY + i * rowH;
+      ctx.save();
+      ctx.fillStyle = 'rgba(25, 25, 27, 0.92)';
+      ctx.strokeStyle = r.locked ? 'rgba(229, 72, 77, 0.5)' : 'rgba(237, 237, 237, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(rx, ry, rw, 44, 7);
+      else ctx.rect(rx, ry, rw, 44);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = r.color;
+      ctx.fillRect(rx, ry + 8, 3, 28);
+      ctx.font = '500 12px "IBM Plex Sans", sans-serif';
+      ctx.fillStyle = r.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(r.title + (r.locked ? ' · LOCK' : ''), rx + 12, ry + 15);
+      ctx.font = '400 11.5px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#ededed';
+      ctx.fillText(r.sub, rx + 12, ry + 31);
+      ctx.restore();
+      markLabel(s, r.id, { x: rx, y: ry, w: rw, h: 44 }, 0, 0);
+    }
+    ctx.save();
+    ctx.font = '400 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#85858b';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      `−N_s/N_r = ${(-pg.ns / pg.nr).toFixed(3).replace('.', ',')}  ·  τ_out = ${fmt1(pg.torqueOut)} N·m (${fmt1(pg.torqueMult)}×)`,
+      rx, startY + rows.length * rowH + 10,
+    );
+    ctx.restore();
+  } else if (s.showLabels) {
+    const yBot = Math.min(viewH - 14, cy + rOuter + 20);
+    tagWithInspect(ctx, s, 'sun', 10, yBot, `S ${fmtSigned1(wSDisp)}`, '#4cc38a', 'left');
+    tagWithInspect(ctx, s, 'arm', viewW * 0.5, yBot, `A ${fmtSigned1(wADisp)}`, '#38bdf8', 'center');
+    tagWithInspect(ctx, s, 'ring', viewW - 10, yBot, `R ${fmtSigned1(wRDisp)}`, '#d99b26', 'right');
+  }
+}
+
+export function drawScrewScene(ctx, s, _parts, viewW, viewH) {
+  const narrow = viewW < 520;
+  const veryShort = viewH < 285;
+  const sc = computeScrewPower({
+    screwLeadMm: s.screwLeadMm, screwTorque: s.screwTorque,
+    screwOmega: s.screwOmega, screwLossPct: s.screwLossPct,
+    screwStretchPct: s.screwStretchPct,
+  });
+
+  const midY = veryShort ? viewH * 0.43 : narrow ? viewH * 0.42 : viewH * 0.43;
+  const shaftW = narrow ? Math.max(150, viewW * 0.56) : Math.min(430, viewW * 0.5);
+  const shiftPx = (s.screwStroke - 0.5) * (narrow ? 24 : 46);
+  const shaftX = (viewW - shaftW) / 2 + shiftPx;
+  const shaftH = narrow ? 28 : 38;
+  const ridgeH = narrow ? 8 : 11;
+  const pitchPx = Math.max(10, Math.min(28, 10 + sc.leadMm * 1.1));
+
+  const nutW = narrow ? 56 : 82;
+  const nutH = shaftH + (narrow ? 38 : 54);
+  const nutX = viewW * 0.42 - nutW * 0.5;
+  const nutY = midY - nutH / 2;
+
+  const csX = Math.max(narrow ? 68 : 124, Math.min(nutX - 44, (viewW - shaftW) / 2 - 10));
+  const csRight = Math.min(viewW - (narrow ? 68 : 136), Math.max(nutX + nutW + 90, (viewW + shaftW) / 2 - 22));
+  const csW = Math.max(120, csRight - csX);
+  const csY = nutY - (narrow ? 14 : 20);
+  const csH = nutH + (narrow ? 28 : 40);
+
+  markPart(s, 'shaft', { x: shaftX, y: midY - shaftH / 2 - ridgeH, w: shaftW, h: shaftH + ridgeH * 2 });
+  markPart(s, 'nut', { x: nutX, y: nutY, w: nutW, h: nutH }, { x: nutX, y: nutY, w: nutW, h: nutH }, 'fg');
+
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.22)';
+  ctx.setLineDash([10, 4, 2, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(Math.max(12, shaftX - 38), midY);
+  ctx.lineTo(Math.min(viewW - 12, shaftX + shaftW + 38), midY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = '#1f1f24';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(shaftX, midY - shaftH / 2, shaftW, shaftH);
+  ctx.strokeRect(shaftX, midY - shaftH / 2, shaftW, shaftH);
+
+  const threadEnd = shaftX + shaftW * 0.84;
+  ctx.beginPath();
+  ctx.rect(shaftX, midY - shaftH / 2 - ridgeH - 2, threadEnd - shaftX, shaftH + (ridgeH + 2) * 2);
+  ctx.clip();
+  const offset = -s.screwPhase * pitchPx;
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.72)';
+  ctx.fillStyle = '#2b2b33';
+  ctx.lineWidth = 1.25;
+  for (let x = shaftX + offset - pitchPx; x < threadEnd + pitchPx; x += pitchPx) {
+    ctx.beginPath();
+    ctx.moveTo(x, midY - shaftH / 2);
+    ctx.lineTo(x + pitchPx * 0.35, midY - shaftH / 2 - ridgeH);
+    ctx.lineTo(x + pitchPx * 0.65, midY - shaftH / 2 - ridgeH);
+    ctx.lineTo(x + pitchPx, midY - shaftH / 2);
+    ctx.fill();
+    ctx.stroke();
+    const xb = x + pitchPx * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(xb, midY + shaftH / 2);
+    ctx.lineTo(xb + pitchPx * 0.35, midY + shaftH / 2 + ridgeH);
+    ctx.lineTo(xb + pitchPx * 0.65, midY + shaftH / 2 + ridgeH);
+    ctx.lineTo(xb + pitchPx, midY + shaftH / 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const drawNutBlock = (by, bh) => {
+    ctx.save();
+    ctx.fillStyle = '#26262e';
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.78)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(nutX, by, nutW, bh);
+    ctx.strokeRect(nutX, by, nutW, bh);
+    ctx.beginPath(); ctx.rect(nutX, by, nutW, bh); ctx.clip();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.16)';
+    ctx.lineWidth = 1;
+    for (let dx = -bh; dx < nutW + bh; dx += 8) {
+      ctx.beginPath(); ctx.moveTo(nutX + dx, by + bh); ctx.lineTo(nutX + dx + bh, by); ctx.stroke();
+    }
+    ctx.restore();
+  };
+  const blkH = (nutH - shaftH - ridgeH * 1.4) / 2;
+  drawNutBlock(nutY, blkH);
+  drawNutBlock(nutY + nutH - blkH, blkH);
+
+  const csLabels = drawCSBox(
+    ctx, s, csX, csY, csW, csH,
+    narrow ? 'CS · Screw + Nut' : 'CV / CS · Control Volume (screw + nut)',
+    false,
+    { csAlign: 'right', labelLift: 4, labelPill: true },
+  );
+  markLabel(s, 'csLabel', csLabels.csLabel);
+
+  if (s.showLabels) {
+    const dimBase = Math.max(nutX + nutW + 14, shaftX + pitchPx * 2);
+    const lx1 = Math.min(threadEnd - pitchPx * 1.4, dimBase);
+    const lx2 = lx1 + pitchPx;
+    const ly = midY - shaftH / 2 - ridgeH - (narrow ? 12 : 16);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx1, midY - shaftH / 2 - ridgeH - 1); ctx.lineTo(lx1, ly - 4);
+    ctx.moveTo(lx2, midY - shaftH / 2 - ridgeH - 1); ctx.lineTo(lx2, ly - 4);
+    ctx.stroke();
+    drawArrow(ctx, lx1 - 10, ly, lx1, ly, '#ededed', 1.1);
+    drawArrow(ctx, lx2 + 10, ly, lx2, ly, '#ededed', 1.1);
+    ctx.restore();
+    tagWithInspect(ctx, s, 'leadDim', narrow ? (lx1 + lx2) * 0.5 : lx2 + 14, narrow ? ly - 15 : ly, narrow ? `l=${fmt1(sc.leadMm)}` : `Lead l = ${fmt1(sc.leadMm)} mm`, '#ededed', narrow ? 'center' : 'left');
+  }
+
+  const fStart = Math.min(csX - 4, shaftX - 4);
+  const fEnd = Math.max(10, fStart - (narrow ? 34 : 58));
+  drawArrow(ctx, fStart, midY, fEnd, midY, '#d99b26', narrow ? 2.4 : 3.0);
+  drawArrow(ctx, Math.min(csX - 4, shaftX), csY + 4, Math.max(14, Math.min(csX - 4, shaftX) - (narrow ? 28 : 42)), csY + 4, '#ededed', 1.4);
+
+  const tX = Math.min(viewW - (narrow ? 28 : 56), Math.max(csRight + 16, shaftX + shaftW + 10));
+  ctx.save();
+  ctx.strokeStyle = '#4cc38a';
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.ellipse(tX, midY, narrow ? 10 : 14, shaftH * 0.62, 0, -Math.PI * 0.72, Math.PI * 0.62);
+  ctx.stroke();
+  drawArrow(ctx, tX - 3, midY + shaftH * 0.56, tX - 8, midY + shaftH * 0.58, '#4cc38a', 1.9);
+  ctx.restore();
+  markPart(s, 'torqueIn', { x: tX - 18, y: midY - shaftH * 0.75, w: 38, h: shaftH * 1.5 });
+
+  if (s.showLabels) {
+    tagWithInspect(ctx, s, 'forceOut', narrow ? 8 : Math.max(12, csX - 8), midY + 30, narrow ? `F=${fmtInt(sc.fExert)}N` : `F_exert = ${fmtInt(sc.fExert)} N`, '#d99b26', narrow ? 'left' : 'right');
+    tagWithInspect(ctx, s, 'vArrow', Math.max(8, fEnd), csY - 12, narrow ? `v=${fmt1(sc.vMmS)}` : `v = ${fmt1(sc.vMmS)} mm/s`, '#ededed', 'left');
+    tagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY - shaftH * (narrow ? 1.15 : 0.9), narrow ? `T=${fmt1(sc.torque)}` : `T = ${fmt1(sc.torque)} N·m`, '#4cc38a', 'right');
+    tagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY + shaftH * (narrow ? 1.05 : 0.95), narrow ? (sc.isExactTwoPi ? 'ω=2π' : `ω=${fmt1(sc.omega)}`) : (sc.isExactTwoPi ? 'ω = 2π rad/s' : `ω = ${fmt1(sc.omega)} rad/s`), '#4cc38a', 'right');
+    tagWithInspect(ctx, s, 'nut', nutX + nutW / 2, nutY + nutH + 14, narrow ? 'Nut (diam)' : 'Nut berulir (grounded)', '#a1a1a6', 'center');
+  }
+
+  const barW = Math.min(viewW - (narrow ? 24 : 48), 720);
+  const barX = (viewW - barW) / 2;
+  const barH = narrow ? 16 : 20;
+  const barY = viewH - (narrow ? 42 : 48);
+  const tot = Math.max(1e-6, sc.pApplied);
+  const wEx = sc.pApplied > 0.05 ? (sc.pExert / tot) * barW : 0;
+  const wLo = sc.pApplied > 0.05 ? (sc.pLoss / tot) * barW : 0;
+  const wSt = sc.pApplied > 0.05 ? Math.max(0, barW - wEx - wLo) : 0;
+
+  ctx.save();
+  ctx.fillStyle = '#1b1b20';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.fillRect(barX, barY, barW, barH);
+  if (sc.pApplied > 0.05) {
+    ctx.fillStyle = '#d99b26';
+    ctx.fillRect(barX, barY, wEx, barH);
+    ctx.fillStyle = '#e5484d';
+    ctx.fillRect(barX + wEx, barY, wLo, barH);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(barX + wEx + wLo, barY, wSt, barH);
+  }
+  ctx.strokeRect(barX, barY, barW, barH);
+  ctx.font = `400 ${narrow ? 9.5 : 11}px "IBM Plex Mono", monospace`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#d99b26';
+  ctx.fillText(narrow ? `Exert ${Math.round(sc.effPct)}%` : `Exert ${fmt1(sc.pExert)} W (${Math.round(sc.effPct)}%)`, barX, barY + barH + 6);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e5484d';
+  ctx.fillText(narrow ? `Loss ${sc.lossPct}%` : `Loss ${fmt1(sc.pLoss)} W (${sc.lossPct}%)`, barX + barW * 0.5, barY + barH + 6);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText(narrow ? `Str ${sc.stretchPct}%` : `Stretch ${fmt1(sc.pStretch)} W (${sc.stretchPct}%)`, barX + barW, barY + barH + 6);
+  ctx.restore();
+  markPart(s, 'powerBar', { x: barX, y: barY - 4, w: barW, h: barH + 24 });
+}
+
 // Dipakai oleh loop simulasi: pilih adegan sesuai mode aktif.
 export function drawScene(ctx, s, parts, viewW, viewH) {
   resetInspect(s);
@@ -2701,6 +3133,8 @@ export function drawScene(ctx, s, parts, viewW, viewH) {
     if (s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3') drawPumpMotorScene(ctx, s, parts, viewW, viewH);
     else drawPumpScene(ctx, s, parts, viewW, viewH);
   }
+  else if (s.mode === 'planetary') drawPlanetaryScene(ctx, s, parts, viewW, viewH);
+  else if (s.mode === 'screw') drawScrewScene(ctx, s, parts, viewW, viewH);
   else drawRocketScene(ctx, s, parts, viewW, viewH);
   drawHoverHighlight(ctx, s);
 }

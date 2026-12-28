@@ -1,9 +1,17 @@
+import { useEffect, useRef } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
 import LucideIcon from './LucideIcon.jsx';
 
 // Tab pemilih skenario: varian "stacked" untuk sidebar desktop, "chips" untuk bar atas mobile.
 export default function ScenarioTabs({ mode, onSelect, variant = 'stacked', ariaLabel = 'Skenario simulasi' }) {
   const isChips = variant === 'chips';
+  const activeTabRef = useRef(null);
+
+  useEffect(() => {
+    if (isChips && activeTabRef.current) {
+      activeTabRef.current.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  }, [isChips, mode]);
 
   return (
     <div
@@ -16,6 +24,7 @@ export default function ScenarioTabs({ mode, onSelect, variant = 'stacked', aria
         return (
           <button
             key={sc.id}
+            ref={active ? activeTabRef : undefined}
             type="button"
             role="tab"
             aria-selected={active}

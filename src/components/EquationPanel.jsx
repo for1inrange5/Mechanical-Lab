@@ -1,4 +1,4 @@
-import { fmt1, fmt2, fmt4, fmtDot1, fmtSignedTex1, fmtTex1, fmtTex2, fmtTex4, fmtTexInt } from '../lib/format.js';
+import { fmt1, fmt2, fmt4, fmtDot1, fmtInt, fmtSignedTex1, fmtTex1, fmtTex2, fmtTex4, fmtTexInt } from '../lib/format.js';
 import Tex from './Tex.jsx';
 
 export default function EquationPanel({
@@ -8,7 +8,104 @@ export default function EquationPanel({
   rocketM0, rocketMDry, rocketMdot, rocketMdotEff, rocketVe, rocketMass, rocketVel,
   rocketBurnTime, rocketBurnout, rocketThrust, rocketAccel, rocketVGasGround, rocketFrame,
   pump, pumpSubMode, pumpEx2, pumpEx3,
+  planetary, screw,
 }) {
+  if (mode === 'planetary') {
+    const outSym = planetary.outputName === 'Ring' ? '\\omega_r' : '\\omega_a';
+    const ratioFormula = planetary.lock === 'arm'
+      ? `\\frac{\\omega_r}{\\omega_s} = -\\frac{N_s}{N_r} = -\\frac{${planetary.ns}}{${planetary.nr}} = ${planetary.ratio.toFixed(3).replace('.', '{,}')}`
+      : planetary.lock === 'ring'
+        ? `\\frac{\\omega_a}{\\omega_s} = \\frac{N_s}{N_r + N_s} = \\frac{${planetary.ns}}{${planetary.nr + planetary.ns}} = ${planetary.ratio.toFixed(3).replace('.', '{,}')}`
+        : `\\frac{\\omega_r}{\\omega_a} = \\frac{N_r + N_s}{N_r} = \\frac{${planetary.nr + planetary.ns}}{${planetary.nr}} = ${planetary.ratio.toFixed(3).replace('.', '{,}')}`;
+    const insight = planetary.lock === 'arm'
+      ? `Arm dikunci (ω_a = 0): output ring berputar berlawanan arah dengan input (${fmt1(planetary.torqueMult)}× torsi, seperti gigi mundur/reverse transmisi otomatis).`
+      : planetary.lock === 'ring'
+        ? `Ring dikunci (ω_r = 0): output arm searah namun lebih lambat dengan torsi naik ${fmt1(planetary.torqueMult)}× (dipakai pada gigi 1, bor listrik, dan final drive).`
+        : `Sun dikunci (ω_s = 0): output ring berputar lebih cepat dari input arm (overdrive, rasio ${planetary.ratio.toFixed(2).replace('.', ',')}×) dengan torsi lebih ringan.`;
+    return (
+      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
+        <div>
+          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan Patrick Petri (live)</h2>
+          <p className="text-[12px] text-inkMuted mt-0.5">Kunci komponen {planetary.lockedName.toLowerCase()} (ω = 0) lalu selesaikan aljabarnya</p>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">1. Persamaan dasar (arm ditahan &amp; relatif)</div>
+          <div className="text-[13px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="-\frac{N_s}{N_r} = \frac{\omega'_r}{\omega'_s} = \frac{\omega_r - \omega_a}{\omega_s - \omega_a}" />
+          </div>
+          <div className="text-[12px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`-\\frac{${planetary.ns}}{${planetary.nr}} = \\frac{(${fmtSignedTex1(planetary.omegaR)}) - (${fmtSignedTex1(planetary.omegaA)})}{(${fmtSignedTex1(planetary.omegaS)}) - (${fmtSignedTex1(planetary.omegaA)})}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">2. Train ratio ({planetary.lockedName} ditahan)</div>
+          <div className="text-[12.5px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={ratioFormula} />
+          </div>
+          <div className="text-[12px] text-pos border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`${outSym} = ${fmtSignedTex1(planetary.omegaOut)}\\;\\text{rpm} \\quad;\\quad \\omega_p = ${fmtSignedTex1(planetary.omegaP)}\\;\\text{rpm}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">3. Torsi ideal (daya kekal)</div>
+          <div className="text-[12.5px] text-amberTone py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`\\tau_{\\text{out}} = \\tau_{\\text{in}}\\frac{\\omega_{\\text{in}}}{|\\omega_{\\text{out}}|} = ${fmtTex1(planetary.torqueIn)} \\times ${fmtTex1(planetary.torqueMult)} = ${fmtTex1(planetary.torqueOut)}\\;\\text{N}\\cdot\\text{m}`} />
+          </div>
+        </div>
+        <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
+      </div>
+    );
+  }
+
+  if (mode === 'screw') {
+    const wExpr = screw.isExactTwoPi ? '2\\pi' : fmtTex2(screw.omega);
+    const insight = screw.pApplied < 0.05
+      ? 'Tidak ada daya masuk (ω = 0 atau torsi nol), sehingga laju maju poros dan rugi gesekan nol.'
+      : screw.selfLocking
+        ? `Rugi gesekan ${screw.lossPct}% membuat efisiensi turun ke ${Math.round(screw.effPct)}%, namun lead kecil tetap memberi gaya dorong ${fmtInt(screw.fExert)} N (≈ ${fmtInt(screw.kgfExert)} kgf) dan membuat ulir bersifat self-locking.`
+        : screw.lossPct === 0 && screw.stretchPct === 0
+          ? `Kondisi ideal tanpa rugi gesekan: seluruh daya ${fmt1(screw.pApplied)} W menghasilkan gaya dorong maksimum ${fmtInt(screw.fIdeal)} N (≈ ${fmtInt(screw.kgfIdeal)} kgf).`
+          : `Dengan rugi ${screw.lossPct}% dan regangan ${screw.stretchPct}%, gaya dorong turun dari ${fmtInt(screw.fIdeal)} N (ideal) menjadi ${fmtInt(screw.fExert)} N (efisiensi ${Math.round(screw.effPct)}%).`;
+    return (
+      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
+        <div>
+          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan persamaan (live)</h2>
+          <p className="text-[12px] text-inkMuted mt-0.5">Mekanisme ulir / lead screw (MIT PSDAM Lab)</p>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">1. Kecepatan maju &amp; daya masuk</div>
+          <div className="text-[12.5px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`v = \\left(\\frac{${wExpr}}{2\\pi}\\right)(${fmtTex4(screw.leadM)}\\;\\text{m}) = ${fmtTex4(screw.vMs)}\\;\\text{m/s}\\;(${fmtTex2(screw.vMmS)}\\;\\text{mm/s})`} />
+          </div>
+          <div className="text-[12.5px] text-pos border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`P_{\\text{applied}} = ${fmtTex1(screw.torque)} \\cdot ${wExpr} = ${fmtTex1(screw.pApplied)}\\;\\text{W}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">2. Neraca daya pada CV (Watt)</div>
+          <div className="text-[12px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="P_{\text{applied}} = P_{\text{exert}} + P_{\text{loss}} + \frac{dE_{\text{stretch}}}{dt}" />
+          </div>
+          <div className="text-[12px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`${fmtTex1(screw.pApplied)} = ${fmtTex1(screw.pExert)} + ${fmtTex1(screw.pLoss)} + ${fmtTex1(screw.pStretch)}\\;\\text{W}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">3. Gaya dorong keluar vs ideal</div>
+          <div className="text-[12.5px] text-amberTone py-0.5 overflow-x-auto overflow-y-hidden">
+            {screw.vMs > 1e-9
+              ? <Tex math={`F_{\\text{exert}} = \\frac{${fmtTex1(screw.pExert)}}{${fmtTex4(screw.vMs)}} = ${fmtTexInt(screw.fExert)}\\;\\text{N}\\;(\\approx ${fmtTexInt(screw.kgfExert)}\\;\\text{kgf})`} />
+              : <Tex math={`F_{\\text{exert}} = \\eta\\,\\frac{2\\pi T_{\\text{applied}}}{l} = ${fmtTexInt(screw.fExert)}\\;\\text{N}\\;(\\approx ${fmtTexInt(screw.kgfExert)}\\;\\text{kgf})`} />}
+          </div>
+          <div className="text-[11.5px] text-inkMuted py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`\\text{Ideal (0\\% rugi): } F_{\\text{ideal}} = ${fmtTexInt(screw.fIdeal)}\\;\\text{N}\\;(\\approx ${fmtTexInt(screw.kgfIdeal)}\\;\\text{kgf})`} />
+          </div>
+        </div>
+        <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
+      </div>
+    );
+  }
+
   if (mode === 'pump' && pumpSubMode === 'ex2') {
     const wpExpr = pumpEx2.isExactMitOmegaP ? '\\frac{1000}{2\\pi}' : fmtTex1(pumpEx2.omegaRpm);
     const wmExpr = pumpEx2.isExactMitOmegaM ? '\\frac{500}{2\\pi}' : fmtTex1(pumpEx2.omegaMRpm);

@@ -1,7 +1,7 @@
 // Nilai turunan untuk ditampilkan di UI (KPI, judul halaman, status rezim).
 import { CONCEPTS } from '../data/concepts.js';
 import { FLUIDS } from '../data/fluids.js';
-import { HYDRAULIC_DEFAULTS, JET_ELBOW_DEFAULTS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX3_DEFAULTS, PUMP_MIT_OMEGA_RPM, ROCKET_DEFAULTS } from './initial.js';
+import { HYDRAULIC_DEFAULTS, JET_ELBOW_DEFAULTS, PLANETARY_DEFAULTS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX3_DEFAULTS, PUMP_MIT_OMEGA_RPM, ROCKET_DEFAULTS, SCREW_DEFAULT_OMEGA, SCREW_DEFAULTS } from './initial.js';
 
 export const GRAVITY = 9.81;
 
@@ -30,6 +30,16 @@ export function computePumpPower({
   pumpP1 = PUMP_EX3_DEFAULTS.p1,
   pumpP2 = PUMP_EX3_DEFAULTS.p2,
   pumpP5 = PUMP_EX3_DEFAULTS.p5,
+  planetNs = PLANETARY_DEFAULTS.ns,
+  planetNr = PLANETARY_DEFAULTS.nr,
+  planetOmegaIn = PLANETARY_DEFAULTS.omegaIn,
+  planetTorqueIn = PLANETARY_DEFAULTS.torqueIn,
+  planetLock = PLANETARY_DEFAULTS.lock,
+  screwLeadMm = SCREW_DEFAULTS.leadMm,
+  screwTorque = SCREW_DEFAULTS.torque,
+  screwOmega = SCREW_DEFAULTS.omega,
+  screwLossPct = SCREW_DEFAULTS.lossPct,
+  screwStretchPct = SCREW_DEFAULTS.stretchPct,
 }) {
   const torque = Math.max(0, Number.isFinite(pumpTorque) ? pumpTorque : PUMP_DEFAULTS.torque);
   const omegaRpm = Math.max(0, Number.isFinite(pumpOmegaRpm) ? pumpOmegaRpm : PUMP_DEFAULTS.omegaRpm);
@@ -178,6 +188,125 @@ export function computePumpGaugesPower({
 }
 
 /**
+ * Hubungan roda gigi planet (persamaan umum Patrick Petri):
+ *   -N_s / N_r = (ω_r - ω_a) / (ω_s - ω_a)
+ *   ⇔ N_s·ω_s + N_r·ω_r = (N_s + N_r)·ω_a
+ * Invarian: |ω_in·τ_in| === |ω_out·τ_out| (daya ideal).
+ */
+export function computePlanetary({
+  planetNs = PLANETARY_DEFAULTS.ns,
+  planetNr = PLANETARY_DEFAULTS.nr,
+  planetOmegaIn = PLANETARY_DEFAULTS.omegaIn,
+  planetTorqueIn = PLANETARY_DEFAULTS.torqueIn,
+  planetLock = PLANETARY_DEFAULTS.lock,
+}) {
+  const ns = Math.max(8, Math.round(Number.isFinite(planetNs) ? planetNs : PLANETARY_DEFAULTS.ns));
+  const nr = Math.max(ns + 8, Math.round(Number.isFinite(planetNr) ? planetNr : PLANETARY_DEFAULTS.nr));
+  const np = (nr - ns) / 2;
+  const omegaIn = Number.isFinite(planetOmegaIn) ? planetOmegaIn : PLANETARY_DEFAULTS.omegaIn;
+  const torqueIn = Math.max(0, Number.isFinite(planetTorqueIn) ? planetTorqueIn : PLANETARY_DEFAULTS.torqueIn);
+  const lock = planetLock === 'arm' || planetLock === 'sun' ? planetLock : 'ring';
+
+  let omegaS = 0; let omegaR = 0; let omegaA = 0;
+  let omegaOut = 0; let ratio = 0;
+  let inputName = 'Sun'; let outputName = 'Arm'; let lockedName = 'Ring';
+
+  if (lock === 'arm') {
+    // Kasus A: arm ditahan (ω_a = 0), input sun, output ring (reverse).
+    omegaA = 0;
+    omegaS = omegaIn;
+    ratio = -ns / nr;
+    omegaR = ratio * omegaS;
+    omegaOut = omegaR;
+    inputName = 'Sun'; outputName = 'Ring'; lockedName = 'Arm';
+  } else if (lock === 'ring') {
+    // Kasus B: ring ditahan (ω_r = 0), input sun, output arm (reduksi).
+    omegaR = 0;
+    omegaS = omegaIn;
+    ratio = ns / (nr + ns);
+    omegaA = ratio * omegaS;
+    omegaOut = omegaA;
+    inputName = 'Sun'; outputName = 'Arm'; lockedName = 'Ring';
+  } else {
+    // Kasus C: sun ditahan (ω_s = 0), input arm, output ring (overdrive).
+    omegaS = 0;
+    omegaA = omegaIn;
+    ratio = (nr + ns) / nr;
+    omegaR = ratio * omegaA;
+    omegaOut = omegaR;
+    inputName = 'Arm'; outputName = 'Ring'; lockedName = 'Sun';
+  }
+
+  // Kecepatan relatif terhadap arm (trik Patrick Petri: duduk di atas arm).
+  const omegaSRel = omegaS - omegaA;
+  const omegaRRel = omegaR - omegaA;
+  const omegaARel = 0;
+  const omegaPRel = np > 0 ? -(ns / np) * omegaSRel : 0;
+  const omegaP = omegaA + omegaPRel;
+
+  const torqueMult = Math.abs(ratio) > 1e-6 ? 1 / Math.abs(ratio) : 0;
+  const torqueOut = torqueIn * torqueMult;
+  const powerW = torqueIn * Math.abs(omegaIn) * ((2 * Math.PI) / 60);
+
+  return {
+    ns, nr, np, lock, inputName, outputName, lockedName,
+    omegaIn, omegaOut, ratio,
+    omegaS, omegaR, omegaA, omegaP,
+    omegaSRel, omegaRRel, omegaARel, omegaPRel,
+    torqueIn, torqueOut, torqueMult, powerW,
+  };
+}
+
+/**
+ * Mekanisme ulir / lead screw (MIT PSDAM Lab).
+ * Invarian: P_exert + P_loss + P_stretch === P_applied; F_exert * v === P_exert.
+ */
+export function computeScrewPower({
+  screwLeadMm = SCREW_DEFAULTS.leadMm,
+  screwTorque = SCREW_DEFAULTS.torque,
+  screwOmega = SCREW_DEFAULTS.omega,
+  screwLossPct = SCREW_DEFAULTS.lossPct,
+  screwStretchPct = SCREW_DEFAULTS.stretchPct,
+}) {
+  const leadMm = Math.max(0.5, Number.isFinite(screwLeadMm) ? screwLeadMm : SCREW_DEFAULTS.leadMm);
+  const leadM = leadMm / 1000;
+  const torque = Math.max(0, Number.isFinite(screwTorque) ? screwTorque : SCREW_DEFAULTS.torque);
+  const omega = Math.max(0, Number.isFinite(screwOmega) ? screwOmega : SCREW_DEFAULTS.omega);
+  const lossPct = Math.max(0, Math.min(90, Number.isFinite(screwLossPct) ? screwLossPct : SCREW_DEFAULTS.lossPct));
+  const rawStretch = Math.max(0, Math.min(40, Number.isFinite(screwStretchPct) ? screwStretchPct : SCREW_DEFAULTS.stretchPct));
+  const stretchPct = Math.min(rawStretch, Math.max(0, 95 - lossPct));
+
+  const lossFrac = lossPct / 100;
+  const stretchFrac = stretchPct / 100;
+  const effFrac = Math.max(0, 1 - lossFrac - stretchFrac);
+  const effPct = effFrac * 100;
+
+  const vMs = (omega / (2 * Math.PI)) * leadM;
+  const vMmS = vMs * 1000;
+  const pApplied = torque * omega;
+  const pLoss = pApplied * lossFrac;
+  const pStretch = pApplied * stretchFrac;
+  const pExert = pApplied - pLoss - pStretch;
+
+  const hasVel = vMs > 1e-9;
+  const fIdeal = (2 * Math.PI * torque) / leadM;
+  const fExert = hasVel ? pExert / vMs : fIdeal * effFrac;
+  const kgfIdeal = fIdeal / GRAVITY;
+  const kgfExert = fExert / GRAVITY;
+  const selfLocking = lossPct >= 50;
+  const isExactTwoPi = Math.abs(omega - SCREW_DEFAULT_OMEGA) < 0.02;
+
+  return {
+    leadMm, leadM, torque, omega, isExactTwoPi,
+    lossPct, stretchPct, effPct, lossFrac, stretchFrac, effFrac,
+    vMs, vMmS,
+    pApplied, pLoss, pStretch, pExert,
+    fIdeal, fExert, kgfIdeal, kgfExert,
+    selfLocking,
+  };
+}
+
+/**
  * Momentum 2D untuk belokan pipa (elbow): masuk horizontal (+x), keluar pada sudut θ dari +x (+y ke atas).
  * Mengembalikan gaya pada fluida F = ṁ(v_out - v_in) sekaligus pasangan aksi-reaksi pada dinding F_dinding = -F.
  */
@@ -265,6 +394,16 @@ export function deriveScenario({
   pumpP1 = PUMP_EX3_DEFAULTS.p1,
   pumpP2 = PUMP_EX3_DEFAULTS.p2,
   pumpP5 = PUMP_EX3_DEFAULTS.p5,
+  planetNs = PLANETARY_DEFAULTS.ns,
+  planetNr = PLANETARY_DEFAULTS.nr,
+  planetOmegaIn = PLANETARY_DEFAULTS.omegaIn,
+  planetTorqueIn = PLANETARY_DEFAULTS.torqueIn,
+  planetLock = PLANETARY_DEFAULTS.lock,
+  screwLeadMm = SCREW_DEFAULTS.leadMm,
+  screwTorque = SCREW_DEFAULTS.torque,
+  screwOmega = SCREW_DEFAULTS.omega,
+  screwLossPct = SCREW_DEFAULTS.lossPct,
+  screwStretchPct = SCREW_DEFAULTS.stretchPct,
 }) {
   const hyd = computeHydraulicBalance({
     mIn,
@@ -289,6 +428,8 @@ export function deriveScenario({
   const pump = computePumpPower({ pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct });
   const pumpEx2 = computePumpMotorPower({ pumpDp, pumpDm, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct });
   const pumpEx3 = computePumpGaugesPower({ pumpDp, pumpDm, pumpOmegaRpm, pumpP1, pumpP2, pumpP3, pumpP4, pumpP5, pumpArea });
+  const planetary = computePlanetary({ planetNs, planetNr, planetOmegaIn, planetTorqueIn, planetLock });
+  const screw = computeScrewPower({ screwLeadMm, screwTorque, screwOmega, screwLossPct, screwStretchPct });
 
   // Roket (1D vertikal ideal, tanpa drag dan tanpa gravitasi; arah atas +)
   const rocketMass = Number.isFinite(telemetry.rocketMass) ? telemetry.rocketMass : rocketM0;
@@ -380,6 +521,38 @@ export function deriveScenario({
       regimeDot = 'bg-inkMuted';
       regimeLabel = 'Diam';
     }
+  } else if (mode === 'planetary') {
+    pageTitle = 'Hubungan roda gigi planet (Planetary Gear)';
+    pageSubtitle = 'Turunkan rasio kecepatan dari trik Patrick Petri: tahan arm diam lalu ubah ke kecepatan relatif untuk kombinasi input, output, dan pengunci mana pun';
+    if (Math.abs(planetary.omegaIn) < 0.5) {
+      regimeDot = 'bg-inkMuted';
+      regimeLabel = 'Berhenti · ω_in = 0';
+    } else if (planetary.lock === 'arm') {
+      regimeDot = 'bg-amberTone';
+      regimeLabel = `Reverse · rasio ${planetary.ratio.toFixed(2).replace('.', ',')}×`;
+    } else if (planetary.lock === 'ring') {
+      regimeDot = 'bg-pos';
+      regimeLabel = `Reduksi · torsi ${planetary.torqueMult.toFixed(1).replace('.', ',')}×`;
+    } else {
+      regimeDot = 'bg-accent';
+      regimeLabel = `Overdrive · rasio ${planetary.ratio.toFixed(2).replace('.', ',')}×`;
+    }
+  } else if (mode === 'screw') {
+    pageTitle = 'Mekanisme ulir & aliran daya (Lead Screw)';
+    pageSubtitle = 'Ubah gerak putar (torsi) menjadi gaya dorong lurus lewat lead (l); amati rugi gesekan ulir, regangan elastis poros, dan syarat self-locking';
+    if (screw.pApplied < 0.05) {
+      regimeDot = 'bg-inkMuted';
+      regimeLabel = 'Diam · tanpa torsi/putaran';
+    } else if (screw.selfLocking) {
+      regimeDot = 'bg-amberTone';
+      regimeLabel = `Self-locking · rugi ${screw.lossPct}%`;
+    } else if (screw.lossPct === 0 && screw.stretchPct === 0) {
+      regimeDot = 'bg-pos';
+      regimeLabel = 'Ideal · η = 100%';
+    } else {
+      regimeDot = 'bg-accent';
+      regimeLabel = `Non-self-lock · η = ${Math.round(screw.effPct)}%`;
+    }
   } else {
     if (pumpSubMode === 'ex2') {
       pageTitle = 'Pompa, motor, & silinder (Contoh II)';
@@ -437,7 +610,7 @@ export function deriveScenario({
 
   return {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta, sinTheta,
-    hyd, elbow, pump, pumpEx2, pumpEx3,
+    hyd, elbow, pump, pumpEx2, pumpEx3, planetary, screw,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketPropFrac,
     fluidObj, concept,

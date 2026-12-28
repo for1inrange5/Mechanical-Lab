@@ -263,34 +263,23 @@ input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid #38
   }
 }
 
-/* Layar <= 460px: 6 tab skenario muat dalam satu baris tanpa terpotong atau gulir horizontal. */
+/* Layar <= 460px: 8 tab skenario pakai chip horizontal yang dapat digulir halus tanpa overflow dokumen. */
 @media (max-width: 460px) {
   .scenario-chips {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 3px;
-    overflow: visible;
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .scenario-chips .mode-tab {
-    width: 100%;
-    padding-left: 2px;
-    padding-right: 2px;
+    flex: 0 0 auto;
+    padding-left: 10px;
+    padding-right: 10px;
     gap: 0;
     justify-content: center;
-    font-size: 10.5px;
+    font-size: 12px;
   }
   .scenario-chips .mode-tab svg {
     display: none;
-  }
-}
-
-@media (max-width: 359px) {
-  .scenario-chips {
-    gap: 2px;
-  }
-  .scenario-chips .mode-tab {
-    padding-left: 1px;
-    padding-right: 1px;
-    font-size: 9.5px;
   }
 }

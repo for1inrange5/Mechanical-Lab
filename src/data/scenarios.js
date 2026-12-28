@@ -6,4 +6,6 @@ export const SCENARIOS = [
   { id: 'jet', label: '4. Jet ke pelat (Momentum)', shortLabel: 'Jet', icon: 'wind' },
   { id: 'rocket', label: '5. Roket (Moving CV)', shortLabel: 'Roket', icon: 'rocket' },
   { id: 'pump', label: '6. Pompa & silinder (Power)', shortLabel: 'Pompa', icon: 'cog' },
+  { id: 'planetary', label: '7. Roda gigi planet', shortLabel: 'Planet', icon: 'orbit' },
+  { id: 'screw', label: '8. Mekanisme ulir', shortLabel: 'Ulir', icon: 'wrench' },
 ];

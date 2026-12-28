@@ -51,7 +51,7 @@ export function applyChartMode(chart, mode, jetSubMode = 'plate', pumpSubMode = 
   const ds = chart.data.datasets;
   const y = chart.options.scales.y;
   const y1 = chart.options.scales.y1;
-  ds[0].borderDash = mode === 'pump' ? [6, 4] : [];
+  ds[0].borderDash = (mode === 'pump' || mode === 'screw') ? [6, 4] : [];
 
   if (mode === 'rocket') {
     ds[0].label = 'F_thrust (N)';
@@ -107,6 +107,42 @@ export function applyChartMode(chart, mode, jetSubMode = 'plate', pumpSubMode = 
     y.suggestedMin = -80;
     y.suggestedMax = 160;
     y.title.display = false;
+    y1.display = false;
+    y1.title.display = false;
+  } else if (mode === 'planetary') {
+    ds[0].label = 'ω_s sun (rpm)';
+    ds[0].borderColor = '#4cc38a';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'ω_r ring (rpm)';
+    ds[1].borderColor = '#d99b26';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'ω_a arm (rpm)';
+    ds[2].borderColor = '#38bdf8';
+    ds[2].backgroundColor = 'rgba(56, 189, 248, 0.08)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y';
+    y.suggestedMin = -80;
+    y.suggestedMax = 150;
+    y.title.display = true;
+    y.title.text = 'Kecepatan sudut (rpm)';
+    y1.display = false;
+    y1.title.display = false;
+  } else if (mode === 'screw') {
+    ds[0].label = 'P_applied (W)';
+    ds[0].borderColor = '#4cc38a';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'P_exert (W)';
+    ds[1].borderColor = '#d99b26';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'P_loss (W)';
+    ds[2].borderColor = '#e5484d';
+    ds[2].backgroundColor = 'rgba(229, 72, 77, 0.10)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y';
+    y.suggestedMin = 0;
+    y.suggestedMax = 50;
+    y.title.display = true;
+    y.title.text = 'Daya (W)';
     y1.display = false;
     y1.title.display = false;
   } else if (mode === 'pump' && (pumpSubMode === 'ex2' || pumpSubMode === 'ex3')) {

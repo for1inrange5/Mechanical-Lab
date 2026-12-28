@@ -1,6 +1,6 @@
 // Langkah fisika per frame: neraca massa, gerak piston, partikel aliran, dan sampel grafik.
 import { fmt1 } from '../lib/format.js';
-import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePlanetary, computePumpGaugesPower, computePumpMotorPower, computePumpPower, computeScrewPower } from './derive.js';
 import { HYDRAULIC_DEFAULTS } from './initial.js';
 
 export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
@@ -97,6 +97,36 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
         if (s.pumpPistonPos > 0.82) s.pumpPistonPos = 0.16;
         else if (s.pumpPistonPos < 0.16) s.pumpPistonPos = 0.82;
       }
+    }
+  } else if (s.mode === 'planetary') {
+    const pg = computePlanetary({
+      planetNs: s.planetNs, planetNr: s.planetNr,
+      planetOmegaIn: s.planetOmegaIn, planetTorqueIn: s.planetTorqueIn,
+      planetLock: s.planetLock,
+    });
+    // Kecepatan visual diskalakan agar gigi terbaca halus (tanda + = CCW = sudut layar berkurang).
+    const scale = 0.018;
+    const isArmFrame = s.planetFrame === 'arm';
+    const wS = isArmFrame ? pg.omegaSRel : pg.omegaS;
+    const wA = isArmFrame ? 0 : pg.omegaA;
+    const wR = isArmFrame ? pg.omegaRRel : pg.omegaR;
+    const wP = isArmFrame ? pg.omegaPRel : pg.omegaP;
+    s.planetAngleSun = (s.planetAngleSun - wS * scale * dt) % (Math.PI * 2);
+    s.planetAngleArm = (s.planetAngleArm - wA * scale * dt) % (Math.PI * 2);
+    s.planetAngleRing = (s.planetAngleRing - wR * scale * dt) % (Math.PI * 2);
+    s.planetAngleSpin = (s.planetAngleSpin - wP * scale * dt) % (Math.PI * 2);
+  } else if (s.mode === 'screw') {
+    const sc = computeScrewPower({
+      screwLeadMm: s.screwLeadMm, screwTorque: s.screwTorque,
+      screwOmega: s.screwOmega, screwLossPct: s.screwLossPct,
+      screwStretchPct: s.screwStretchPct,
+    });
+    if (sc.omega > 0.05) {
+      const phaseRate = Math.min(4.2, sc.omega * 0.42);
+      s.screwPhase = (s.screwPhase + phaseRate * dt) % 1;
+      const strokeRate = Math.min(0.28, 0.04 + sc.vMmS * 0.012);
+      s.screwStroke += strokeRate * dt;
+      if (s.screwStroke > 0.85) s.screwStroke = 0.15;
     }
   }
 
@@ -208,6 +238,24 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
       h.a.shift(); h.a.push(Number(rThrust.toFixed(2)));
       h.b.shift(); h.b.push(Number(s.rocketVel.toFixed(2)));
       h.c.shift(); h.c.push(Number(s.rocketMass.toFixed(2)));
+    } else if (s.mode === 'planetary') {
+      const pg = computePlanetary({
+        planetNs: s.planetNs, planetNr: s.planetNr,
+        planetOmegaIn: s.planetOmegaIn, planetTorqueIn: s.planetTorqueIn,
+        planetLock: s.planetLock,
+      });
+      h.a.shift(); h.a.push(Number(pg.omegaS.toFixed(2)));
+      h.b.shift(); h.b.push(Number(pg.omegaR.toFixed(2)));
+      h.c.shift(); h.c.push(Number(pg.omegaA.toFixed(2)));
+    } else if (s.mode === 'screw') {
+      const sc = computeScrewPower({
+        screwLeadMm: s.screwLeadMm, screwTorque: s.screwTorque,
+        screwOmega: s.screwOmega, screwLossPct: s.screwLossPct,
+        screwStretchPct: s.screwStretchPct,
+      });
+      h.a.shift(); h.a.push(Number(sc.pApplied.toFixed(2)));
+      h.b.shift(); h.b.push(Number(sc.pExert.toFixed(2)));
+      h.c.shift(); h.c.push(Number(sc.pLoss.toFixed(2)));
     } else if (s.mode === 'pump') {
       if (s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3') {
         h.a.shift(); h.a.push(Number(pumpState.pIn.toFixed(2)));

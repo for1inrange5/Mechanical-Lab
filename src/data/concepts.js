@@ -3,7 +3,7 @@ export const CONCEPTS = {
   tank: {
     heading: 'Materi inti: Tangki statis (Fixed Control Volume)',
     intro: 'Pada Control Volume tetap, batas imajiner (CS) tidak bergerak sehingga perubahan massa hanya ditentukan oleh selisih aliran masuk dan keluar.',
-    badge: 'Topik 1 / 6 · Mass Balance',
+    badge: 'Topik 1 / 8 · Mass Balance',
     cards: [
       {
         title: '1. Control Volume (CV)',
@@ -28,7 +28,7 @@ export const CONCEPTS = {
   hydraulic: {
     heading: 'Materi inti: Sistem rem hidrolik 4 roda (Automotive Braking CV)',
     intro: 'Pada kondisi normal, manifold bercabang ke empat roda (FL, FR, BL, BR) menjaga jumlah aliran keluar sama dengan aliran masuk. Kebocoran atau gelembung udara langsung merusak keseimbangan tersebut.',
-    badge: 'Topik 2 / 6 · Boundary & Faults',
+    badge: 'Topik 2 / 8 · Boundary & Faults',
     cards: [
       {
         title: '1. Manifold 4 roda (normal)',
@@ -53,7 +53,7 @@ export const CONCEPTS = {
   moving: {
     heading: 'Materi inti: Piston bergerak (Moving Control Volume)',
     intro: 'Ketika salah satu batas CS menempel pada benda bergerak, volume CV berubah terhadap waktu.',
-    badge: 'Topik 3 / 6 · Moving CV',
+    badge: 'Topik 3 / 8 · Moving CV',
     cards: [
       {
         title: '1. Volume berubah terhadap waktu',
@@ -78,7 +78,7 @@ export const CONCEPTS = {
   jet: {
     heading: 'Materi inti: Semburan jet ke pelat/sudu (Momentum Flow)',
     intro: 'Ketika semburan air menumbuk pelat datar atau mangkuk turbin Pelton, perubahan laju momentum fluida arah-x menghasilkan gaya dorong nyata yang bisa dirasakan langsung seperti menahan beban.',
-    badge: 'Topik 4 / 6 · Momentum Flow',
+    badge: 'Topik 4 / 8 · Momentum Flow',
     cards: [
       {
         title: '1. Neraca momentum lengkap (CV tunak)',
@@ -103,7 +103,7 @@ export const CONCEPTS = {
   elbow: {
     heading: 'Materi inti: Belokan pipa / Elbow (Momentum Flow 2D)',
     intro: 'Pada belokan pipa (elbow), fluida berbelok dari arah horizontal (+x) ke sudut θ sehingga vektor momentum berubah dalam dua sumbu sekaligus. Tumpuan pipa harus memberi gaya reaksi 2D untuk menahan aliran tersebut.',
-    badge: 'Topik 4 / 6 · Elbow 2D',
+    badge: 'Topik 4 / 8 · Elbow 2D',
     cards: [
       {
         title: '1. Hukum II Newton bentuk vektor',
@@ -128,7 +128,7 @@ export const CONCEPTS = {
   rocket: {
     heading: 'Materi inti: Roket (Moving Control Volume)',
     intro: 'Pada roket, gas buang terus meninggalkan Control Volume bergerak dengan kecepatan relatif v_e. Model 1D vertikal ideal ini (tanpa drag dan tanpa gravitasi) memperlihatkan gaya dorong, berkurangnya massa, dan perbedaan kerangka acuan.',
-    badge: 'Topik 5 / 6 · Rocket CV',
+    badge: 'Topik 5 / 8 · Rocket CV',
     cards: [
       {
         title: '1. Gaya dorong dari laju momentum',
@@ -153,7 +153,7 @@ export const CONCEPTS = {
   pump: {
     heading: 'Materi inti: Pompa & silinder hidrolik (Power Balance)',
     intro: 'Contoh MIT PSDAM Lab: amati titik daya masuk (poros pompa) dan daya keluar (batang piston) yang melintasi batas sistem, lalu hubungkan selisih tekanan, gaya piston, dan kecepatannya.',
-    badge: 'Topik 6 / 6 · Power Balance',
+    badge: 'Topik 6 / 8 · Power Balance',
     cards: [
       {
         title: '1. Gaya piston dari selisih tekanan',
@@ -178,7 +178,7 @@ export const CONCEPTS = {
   pumpEx2: {
     heading: 'Materi inti: Pompa, motor, & silinder (Contoh II MIT)',
     intro: 'Ketika sistem memiliki dua keluaran daya (poros motor dan batang piston), kontinuitas debit volumetrik dipakai bersama neraca daya untuk mencari ω_m, v_cyl, dan T_m.',
-    badge: 'Topik 6 / 6 · Example II',
+    badge: 'Topik 6 / 8 · Example II',
     cards: [
       {
         title: '1. Kontinuitas debit volumetrik',
@@ -203,7 +203,7 @@ export const CONCEPTS = {
   pumpEx3: {
     heading: 'Materi inti: Neraca daya lokal dengan gauge p₁–p₅ (Contoh III MIT)',
     intro: 'Dengan memasang pengukur tekanan di setiap cabang, kita dapat memilih batas CS kecil di sekitar pompa, motor, katup, atau silinder untuk menghitung tiap besaran tanpa menebak.',
-    badge: 'Topik 6 / 6 · Example III',
+    badge: 'Topik 6 / 8 · Example III',
     cards: [
       {
         title: '1. CS lokal pada pompa',
@@ -222,6 +222,56 @@ export const CONCEPTS = {
         tex: 'P_{\\text{in}} = P_m + P_{\\text{katup}} + P_{\\text{cyl}} + (p_5 - p_1)Q',
         color: 'text-accent',
         body: 'Karena p₅ = 33,2 psi masih lebih tinggi daripada p₁ = 10 psi, terdapat daya sisa 23,2 psi × Q ≈ 30,8 in·lbf/s yang menjelaskan selisih antara T_m = 8,91 dan 12,60 in·lbf pada Contoh II.',
+      },
+    ],
+  },
+  planetary: {
+    heading: 'Materi inti: Hubungan roda gigi planet (Planetary Gear)',
+    intro: 'Dengan satu persamaan umum Patrick Petri, kecepatan sudut dan rasio torsi dapat dihitung untuk kombinasi input, output, dan komponen penahan mana pun.',
+    badge: 'Topik 7 / 8 · Planetary Gear',
+    cards: [
+      {
+        title: '1. Trik tahan arm diam',
+        tex: '\\frac{\\omega\'_r}{\\omega\'_s} = -\\frac{N_s}{N_r}',
+        color: 'text-pos',
+        body: 'Saat arm dikunci, planet gear hanya berperan sebagai idler. Tanda minus muncul karena gigi dalam ring ikut terdorong searah planet, berlawanan dengan putaran sun.',
+      },
+      {
+        title: '2. Duduk di atas arm (relatif)',
+        tex: '-\\frac{N_s}{N_r} = \\frac{\\omega_r - \\omega_a}{\\omega_s - \\omega_a}',
+        color: 'text-accent',
+        body: 'Coba ubah kerangka ke “Duduk di arm”: carrier tampak diam dan kecepatan sun serta ring berkurang sebesar ω_a. Cukup ganti ω komponen yang dikunci menjadi 0 untuk memecahkan semua kasus.',
+      },
+      {
+        title: '3. Reverse, reduksi, & torsi',
+        tex: '\\tau_{\\text{in}}\\,\\omega_{\\text{in}} = \\tau_{\\text{out}}\\,\\omega_{\\text{out}}',
+        color: 'text-amberTone',
+        body: 'Arm ditahan membalik arah putar (reverse, 3× torsi). Ring ditahan menurunkan kecepatan 4× (gigi 1, 4× torsi). Sun ditahan menaikkan putaran (overdrive).',
+      },
+    ],
+  },
+  screw: {
+    heading: 'Materi inti: Mekanisme ulir (Threaded Mechanisms)',
+    intro: 'Baut dan lead screw mengubah daya putar (torsi) menjadi gaya dorong/jepit lurus dengan keuntungan mekanis sangat besar berkat lead yang kecil.',
+    badge: 'Topik 8 / 8 · Lead Screw',
+    cards: [
+      {
+        title: '1. Arti Lead (l) & laju maju',
+        tex: 'v = \\left(\\frac{\\omega}{2\\pi}\\right) l',
+        color: 'text-accent',
+        body: 'Lead (l) adalah jarak gerak lurus poros dalam 1 putaran penuh (2π rad). Pada ulir tunggal (single-start), lead sama dengan pitch antar puncak ulir.',
+      },
+      {
+        title: '2. Neraca daya pada CV ulir',
+        tex: 'P_{\\text{applied}} = P_{\\text{exert}} + P_{\\text{loss}} + \\frac{dE_{\\text{stretch}}}{dt}',
+        color: 'text-pos',
+        body: 'Daya torsi masuk T·ω terbagi menjadi kerja dorong berguna F·v, panas gesekan ulir T_friction·ω, dan regangan elastis poros (0 saat kondisi tunak).',
+      },
+      {
+        title: '3. Gaya besar & self-locking',
+        tex: 'F_{\\text{exert}} = \\frac{P_{\\text{exert}}}{v} = \\eta\\,\\frac{2\\pi T_{\\text{applied}}}{l}',
+        color: 'text-amberTone',
+        body: 'Walau gesekan sering membuang ≥ 50% daya, lead kecil membuat torsi 5 N·m sanggup mendorong ratusan kgf—sekaligus mencegah beban melorot sendiri (self-locking).',
       },
     ],
   },
