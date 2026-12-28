@@ -500,7 +500,158 @@ const elbow = {
   },
 };
 
-const INFO = { tank, hydraulic, moving, jet, elbow, rocket };
+const pump = {
+  cv: {
+    title: 'Control Volume (CV) · sistem hidrolik',
+    body: 'Ruang yang membungkus reservoir, pompa, katup, saluran balik, dan silinder. Energi di dalamnya dianggap tunak (dE_stored/dt ≈ 0).',
+    highlight: 'cv',
+  },
+  cs: {
+    title: 'Batas sistem / Control Surface (CS)',
+    body: 'Permukaan tertutup imajiner yang mengelilingi sistem hidrolik. Daya hanya melintas pada dua titik: poros pompa (masuk) dan batang piston (keluar).',
+    highlight: 'cs',
+  },
+  csLabel: {
+    title: 'Batas sistem (CS tetap)',
+    body: 'Reservoir, katup, dan saluran balik semuanya berada di dalam batas sistem sehingga hanya perlu melacak daya masuk dan keluar yang memotong batas ini.',
+    highlight: 'cs',
+  },
+  powerInMarker: {
+    title: 'Titik Power in (melintasi batas)',
+    body: 'Satu-satunya titik masuk daya ke dalam sistem: daya mekanik poros putar P_in = T_p · ω_p menembus batas atas Control Surface.',
+    highlight: 'cs',
+  },
+  powerOutMarker: {
+    title: 'Titik Power out (melintasi batas)',
+    body: 'Satu-satunya titik keluar daya dari sistem: daya mekanik translasi P_out = F_cyl · v_cyl menembus batas kanan melalui batang piston.',
+    highlight: 'cs',
+  },
+  powerInTag: {
+    title: 'Power in = T_p · ω_p',
+    body: 'Daya poros yang masuk ke pompa (in·lbf/s). Jangan lupa mengonversi ω_p dari rpm ke rad/s dengan faktor (2π / 60).',
+  },
+  powerOutTag: {
+    title: 'Power out = F_cyl · v_cyl',
+    body: 'Daya mekanik keluar di batang piston (in·lbf/s). Pada kondisi ideal (P_loss ≈ 0), P_out ≈ P_in.',
+  },
+  torqueTag: {
+    title: 'Torsi pompa (T_p)',
+    body: 'Torsi yang menggerakkan poros pompa dalam satuan in·lbf. Contoh MIT: T_p = 10 in·lbf.',
+  },
+  omegaTag: {
+    title: 'Kecepatan sudut pompa (ω_p)',
+    body: 'Putaran poros pompa (rpm). Dikonversi menjadi ω_p = rpm × (2π / 60) rad/s. Pada contoh MIT: 1000/(2π) rpm = 16,67 rad/s.',
+  },
+  shaft: {
+    title: 'Poros penggerak pompa',
+    body: 'Menyalurkan daya rotasi T_p · ω_p dari motor penggerak di luar batas sistem masuk ke pompa hidrolik.',
+  },
+  pump: {
+    title: 'Pompa hidrolik',
+    body: 'Mengubah daya mekanik poros (T_p · ω_p) menjadi daya fluida (tekanan dan debit) yang dipompa menuju katup dan silinder.',
+  },
+  reservoir: {
+    title: 'Reservoir (tangki oli)',
+    body: 'Sumber dan penampung kembali fluida hidrolik; berada sepenuhnya di dalam batas sistem.',
+  },
+  valve: {
+    title: 'Katup pengatur (Valve)',
+    body: 'Mengarahkan aliran bertekanan menuju silinder. Bila ada rugi daya / bypass, sebagian aliran kembali ke reservoir melalui saluran putus-putus.',
+  },
+  returnLine: (s) => s.pumpLossPct > 0
+    ? {
+      title: 'Saluran balik / bypass (aktif)',
+      body: `Rugi daya ${s.pumpLossPct}% aktif: sebagian aliran dan daya (P_loss) terbuang kembali ke reservoir sehingga daya keluar P_out dan kecepatan v_cyl turun.`,
+    }
+    : {
+      title: 'Saluran balik / bypass (idle)',
+      body: 'Terhubung kembali ke reservoir di dalam batas sistem. Pada asumsi ideal (P_loss = 0%), tidak ada rugi daya melewati jalur ini.',
+    },
+  gauge: {
+    title: 'Pengukur tekanan (p_3)',
+    body: 'Membaca tekanan fluida di ruang kiri (cap-end) silinder dalam satuan psi (lbf/in²). Contoh MIT: p_3 = 1014 psi.',
+  },
+  cylinder: {
+    title: 'Silinder hidrolik (A_cyl)',
+    body: 'Mengubah selisih tekanan Δp = p_3 − p_4 pada luas penampang A_cyl menjadi gaya dorong linear F_cyl = A_cyl · Δp.',
+  },
+  p3Chamber: {
+    title: 'Ruang bertekanan tinggi (p_3)',
+    body: 'Fluida di kiri piston mendorong permukaan piston ke kanan dengan gaya p_3 · A_cyl.',
+  },
+  p4Chamber: {
+    title: 'Ruang sisi batang (p_4)',
+    body: 'Tekanan balik di kanan piston (contoh MIT: 14 psi ≈ atmosfer) menahan piston ke kiri dengan gaya p_4 · A_cyl.',
+  },
+  pistonHead: {
+    title: 'Kepala piston',
+    body: 'Memisahkan ruang tekanan p_3 dan p_4. Gaya bersih F_cyl = A_cyl(p_3 − p_4) mendorong kepala piston dan batangnya.',
+  },
+  rod: {
+    title: 'Batang piston & engsel',
+    body: 'Meneruskan gaya F_cyl dan kecepatan translasi v_cyl keluar melintasi batas kanan sistem (Power out).',
+  },
+  xAxisLabel: {
+    title: 'Koordinat perpindahan (x)',
+    body: 'Arah positif perpindahan dan kecepatan batang piston (v_cyl = dx/dt).',
+  },
+  fCylTag: {
+    title: 'Gaya piston (F_cyl)',
+    body: 'F_cyl = A_cyl · (p_3 − p_4) dalam satuan lbf. Bernilai negatif jika tekanan balik p_4 lebih besar dari p_3.',
+  },
+  motor: {
+    title: 'Motor hidrolik (D_m)',
+    body: 'Mengubah daya fluida kembali menjadi daya mekanik rotasi pada poros keluar (T_m · ω_m). Karena fluida inkompresibel, Q_m = Q_p sehingga ω_m = ω_p · (D_p / D_m).',
+  },
+  motorShaft: {
+    title: 'Poros keluar motor',
+    body: 'Menyalurkan daya rotasi keluar melintasi batas atas sistem (Power out 1 = T_m · ω_m).',
+  },
+  motorOutMarker: {
+    title: 'Titik Power out motor (melintasi batas)',
+    body: 'Daya mekanik poros motor T_m · ω_m keluar menembus batas atas Control Surface.',
+    highlight: 'cs',
+  },
+  motorTag: {
+    title: 'Keluaran motor (D_m, T_m, ω_m)',
+    body: 'D_m adalah perpindahan motor (in³/rev). Kecepatan ω_m didapat dari kontinuitas debit Q_p = Q_m; torsi T_m dari neraca daya.',
+  },
+  pumpCsBox: {
+    title: 'Control Surface lokal: Pompa',
+    body: 'Pada Contoh III, memilih CS tepat di sekeliling pompa memungkinkan kita langsung menghitung T_p = (p_2 − p_1) D_p / (2π) tanpa menunggu sisa rangkaian.',
+  },
+  gaugeP1: {
+    title: 'Pengukur tekanan masuk pompa (p_1)',
+    body: 'Tekanan sisi isap pompa (contoh MIT: p_1 = 10 psi). Selisih Δp_p = p_2 − p_1 menentukan torsi pompa T_p.',
+  },
+  gaugeP2: {
+    title: 'Pengukur tekanan antara pompa & motor (p_2)',
+    body: 'Tekanan buang pompa sekaligus tekanan masuk motor (contoh MIT: p_2 = 100 psi).',
+  },
+  gaugeP3: {
+    title: 'Pengukur tekanan setelah motor / masuk katup (p_3)',
+    body: 'Selisih p_2 − p_3 menentukan torsi motor T_m = (p_2 − p_3) D_m / (2π).',
+  },
+  gaugeP4: {
+    title: 'Pengukur tekanan masuk silinder (p_4)',
+    body: 'Tekanan di ruang kiri silinder (contoh MIT: 44 psi). Selisih p_3 − p_4 adalah rugi pencekikan katup (di slide MIT dial ini tertulis p_3 secara keliru).',
+  },
+  p5Chamber: {
+    title: 'Tekanan sisi batang silinder (p_5)',
+    body: 'Tekanan balik di kanan piston (contoh MIT: 33,2 psi). Perbedaan p_5 − p_1 = 23,2 psi menyimpan daya sisa yang belum kembali ke tekanan reservoir.',
+  },
+  valveThrottle: (s) => (s.pumpP3 - s.pumpP4) > 0.05
+    ? {
+      title: 'Katup pengatur (rugi pencekikan aktif)',
+      body: `Terjadi penurunan tekanan Δp_v = p_3 − p_4 = ${(s.pumpP3 - s.pumpP4).toFixed(1).replace('.', ',')} psi di katup sehingga sebagian daya fluida berubah menjadi panas.`,
+    }
+    : {
+      title: 'Katup pengatur (p_3 = p_4)',
+      body: 'Pada contoh MIT, tekanan sebelum dan sesudah katup sama (44 psi) sehingga rugi katup nol.',
+    },
+};
+
+const INFO = { tank, hydraulic, moving, jet, elbow, rocket, pump };
 
 function infoBucket(s) {
   return (s.mode === 'jet' && s.jetSubMode === 'elbow') ? 'elbow' : s.mode;

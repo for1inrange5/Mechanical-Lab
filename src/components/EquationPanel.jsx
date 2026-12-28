@@ -1,4 +1,4 @@
-import { fmtDot1, fmtSignedTex1, fmtTex1, fmtTex2 } from '../lib/format.js';
+import { fmt1, fmt2, fmt4, fmtDot1, fmtSignedTex1, fmtTex1, fmtTex2, fmtTex4, fmtTexInt } from '../lib/format.js';
 import Tex from './Tex.jsx';
 
 export default function EquationPanel({
@@ -7,7 +7,157 @@ export default function EquationPanel({
   hydBoundary, hyd, hydLeak, hydAirBubble,
   rocketM0, rocketMDry, rocketMdot, rocketMdotEff, rocketVe, rocketMass, rocketVel,
   rocketBurnTime, rocketBurnout, rocketThrust, rocketAccel, rocketVGasGround, rocketFrame,
+  pump, pumpSubMode, pumpEx2, pumpEx3,
 }) {
+  if (mode === 'pump' && pumpSubMode === 'ex2') {
+    const wpExpr = pumpEx2.isExactMitOmegaP ? '\\frac{1000}{2\\pi}' : fmtTex1(pumpEx2.omegaRpm);
+    const wmExpr = pumpEx2.isExactMitOmegaM ? '\\frac{500}{2\\pi}' : fmtTex1(pumpEx2.omegaMRpm);
+    const tmStr = pumpEx2.tMotor !== null ? `${fmtTex2(pumpEx2.tMotor)}\\;\\text{in}\\cdot\\text{lbf}` : '\\text{—}';
+    return (
+      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
+        <div>
+          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan persamaan (live)</h2>
+          <p className="text-[12px] text-inkMuted mt-0.5">Contoh II MIT · pompa, motor, &amp; silinder</p>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">1. Kontinuitas debit &amp; kecepatan motor</div>
+          <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="Q_p = \omega_p D_p = Q_m = \omega_m D_m = A_{\text{cyl}} v_{\text{cyl}}" />
+          </div>
+          <div className="text-[12px] text-pos border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`\\omega_m = ${wpExpr}\\!\\left(\\frac{${fmtTex2(pumpEx2.dpDisp)}}{${fmtTex2(pumpEx2.dmDisp)}}\\right) = ${wmExpr}\\;\\text{rpm} = ${fmtTex2(pumpEx2.omegaMRad)}\\;\\text{rad/s}`} />
+          </div>
+          <div className="text-[11.5px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`v_{\\text{cyl}} = \\frac{Q}{A_{\\text{cyl}}} = \\frac{${fmtTex2(pumpEx2.qIn3S)}}{${fmtTex1(pumpEx2.area)}} = ${fmtTex4(pumpEx2.vCyl)}\\;\\text{in/s}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">2. Neraca daya dua keluaran (P_in ≈ P_m + P_cyl)</div>
+          <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="T_p\,\omega_p \approx T_m\,\omega_m + (\Delta p_{\text{cyl}} A_{\text{cyl}})\,v_{\text{cyl}}" />
+          </div>
+          <div className="text-[12px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`P_{\\text{in}} = ${fmtTex1(pumpEx2.pIn)},\\; P_{\\text{cyl}} = ${fmtTex1(pumpEx2.pCyl)},\\; P_{\\text{loss}} = ${fmtTex1(pumpEx2.pLoss)}\\;\\tfrac{\\text{in}\\cdot\\text{lbf}}{\\text{s}}`} />
+          </div>
+          <div className="text-[12.5px] text-amberTone py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`T_m = \\frac{${fmtTex1(pumpEx2.pIn)} - ${fmtTex1(pumpEx2.pCyl)} - ${fmtTex1(pumpEx2.pLoss)}}{${fmtTex2(pumpEx2.omegaMRad)}} = ${tmStr}`} />
+          </div>
+        </div>
+        <div className="text-[13px] text-inkSecondary leading-relaxed">
+          {Math.abs(pumpEx2.p4 - 10) < 0.25 && Math.abs(pumpEx2.p3 - 44) < 0.25 && pumpEx2.lossPct === 0
+            ? 'Dengan p₄ = 10 psi (= tekanan masuk pompa p₁), neraca global memberi T_m = 8,91 in·lbf — persis angka pada slide MIT.'
+            : 'Catatan slide MIT: teks slide menulis T_m = 8,91 in·lbf, sedangkan substitusi langsung dengan p₄ = 33,2 psi memberi 12,60 in·lbf. Selisihnya (30,8 in·lbf/s) berasal dari perbedaan tekanan p₅ − p₁ = 23,2 psi — lihat tab Ex III atau tekan preset p₄ = 10 psi.'}
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'pump' && pumpSubMode === 'ex3') {
+    return (
+      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
+        <div>
+          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan persamaan (live)</h2>
+          <p className="text-[12px] text-inkMuted mt-0.5">Contoh III MIT · CS lokal pompa, motor, katup &amp; silinder</p>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">1. CS lokal pada pompa → torsi T_p</div>
+          <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="T_p = \frac{\Delta p_p\,Q_p}{\omega_p} = \Delta p_p\,D_p\,\frac{1}{2\pi}" />
+          </div>
+          <div className="text-[12px] text-pos border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`T_p = (${fmtTex1(pumpEx3.p2)} - ${fmtTex1(pumpEx3.p1)})(${fmtTex2(pumpEx3.dpDisp)})\\!\\left(\\tfrac{1}{2\\pi}\\right) = ${fmtTex2(pumpEx3.tPump)}\\;\\text{in}\\cdot\\text{lbf}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">2. CS lokal pada motor &amp; silinder</div>
+          <div className="text-[12px] text-amberTone py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`T_m = \\frac{(${fmtTex1(pumpEx3.p2)} - ${fmtTex1(pumpEx3.p3)})(${fmtTex2(pumpEx3.dmDisp)})}{2\\pi} = ${fmtTex2(pumpEx3.tMotor)}\\;\\text{in}\\cdot\\text{lbf}`} />
+          </div>
+          <div className="text-[12px] text-accent py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`F_{\\text{cyl}} = ${fmtTex1(pumpEx3.area)}(${fmtTex1(pumpEx3.p4)} - ${fmtTex1(pumpEx3.p5)}) = ${fmtTex1(pumpEx3.fCyl)}\\;\\text{lbf}`} />
+          </div>
+        </div>
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">3. Audit siklus daya lengkap (in·lbf/s)</div>
+          <div className="text-[11.5px] text-inkSecondary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`P_m(${fmtTex1(pumpEx3.pMotor)}) + P_v(${fmtTex1(pumpEx3.pValve)}) + P_{\\text{cyl}}(${fmtTex1(pumpEx3.pCyl)}) + P_{\\text{sisa}}(${fmtTex1(pumpEx3.pResidual)}) = ${fmtTex1(pumpEx3.pIn)}`} />
+          </div>
+        </div>
+        <div className="text-[13px] text-inkSecondary leading-relaxed">
+          {pumpEx3.dpValve > 0.05
+            ? `Katup menurunkan tekanan sebesar ${fmt1(pumpEx3.dpValve)} psi sehingga daya sebesar ${fmt1(pumpEx3.pValve)} in·lbf/s hilang sebagai rugi pencekikan.`
+            : Math.abs(pumpEx3.dpResidual) > 0.05
+              ? `P_sisa = ${fmt1(pumpEx3.pResidual)} in·lbf/s berasal dari p₅ − p₁ = ${fmt1(pumpEx3.dpResidual)} psi (di luar siklus reservoir). Pilih preset Loop rapat agar p₅ = p₁.`
+              : `Loop tertutup rapat (p₅ = p₁): seluruh daya pompa (${fmt2(pumpEx3.tPump)} in·lbf) terdistribusi tepat ke motor (${fmt2(pumpEx3.tMotor)} in·lbf) dan silinder.`}
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'pump') {
+    const omegaExpr = pump.isExactMitOmega
+      ? '\\frac{1000}{2\\pi}'
+      : fmtTex1(pump.omegaRpm);
+    const insight = pump.pIn < 0.05
+      ? 'Tidak ada daya poros yang masuk (T_p = 0 atau ω_p = 0), sehingga P_out = 0 dan piston diam.'
+      : !pump.hasForce
+        ? 'Selisih tekanan nol (p₃ = p₄) sehingga F_cyl = 0 lbf; kecepatan ideal tidak terdefinisi pada model tanpa gesekan/beban luar.'
+        : pump.dp < 0
+          ? 'Tekanan balik p₄ melebihi p₃ sehingga gaya bersih berbalik arah (−x). Periksa kembali arah koordinat dan beban sistem.'
+          : pump.lossPct > 0
+            ? `Sebesar ${pump.lossPct}% daya masuk (${fmt1(pump.pLoss)} in·lbf/s) terbuang lewat saluran balik ke reservoir, sehingga kecepatan piston turun menjadi ${fmt4(pump.vCyl)} in/s.`
+            : 'Kondisi ideal persis seperti contoh MIT: P_loss dan dE_stored/dt diabaikan sehingga seluruh daya poros T_p·ω_p keluar sebagai F_cyl·v_cyl. Cek satuan: (in·lbf)(rad/s) ÷ lbf = in/s.';
+
+    return (
+      <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
+        <div>
+          <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan persamaan (live)</h2>
+          <p className="text-[12px] text-inkMuted mt-0.5">Contoh I MIT PSDAM Lab · selalu cek &amp; tulis satuan</p>
+        </div>
+
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">1. Gaya yang diberikan piston</div>
+          <div className="text-[13px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="F_{\text{cyl}} = A_{\text{cyl}}\,\Delta p_{\text{cyl}} = A_{\text{cyl}}\,(p_3 - p_4)" />
+          </div>
+          <div className="text-[12px] text-inkSecondary border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`\\Delta p_{\\text{cyl}} = ${fmtTexInt(pump.p3)}\\;\\text{psi} - ${fmtTexInt(pump.p4)}\\;\\text{psi} = ${fmtTexInt(pump.dp)}\\;\\text{psi}`} />
+          </div>
+          <div className={`text-[12.5px] py-0.5 overflow-x-auto overflow-y-hidden ${pump.dp < 0 ? 'text-neg' : 'text-amberTone'}`}>
+            <Tex math={`F_{\\text{cyl}} = ${fmtTex1(pump.area)}\\;\\text{in}^2 \\cdot ${fmtTexInt(pump.dp)}\\;\\tfrac{\\text{lbf}}{\\text{in}^2} = ${fmtTexInt(pump.fCyl)}\\;\\text{lbf}`} />
+          </div>
+        </div>
+
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">2. Neraca daya di batas sistem</div>
+          <div className="text-[12.5px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="\sum P_{\text{in}} = \sum P_{\text{out}} + \sum P_{\text{loss}} + \frac{dE_{\text{stored}}}{dt}" />
+          </div>
+          <div className="text-[12px] text-pos border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`P_{\\text{in}} = (${fmtTex1(pump.torque)}\\;\\text{in}\\cdot\\text{lbf})\\!\\left(${omegaExpr}\\tfrac{\\text{rev}}{\\text{min}}\\right)\\!\\left(2\\pi\\tfrac{\\text{rad}}{\\text{rev}}\\right)\\!\\left(\\tfrac{1}{60}\\tfrac{\\text{min}}{\\text{s}}\\right) = ${fmtTex1(pump.pIn)}\\;\\tfrac{\\text{in}\\cdot\\text{lbf}}{\\text{s}}`} />
+          </div>
+          <div className="text-[11.5px] text-inkMuted py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math={`P_{\\text{loss}} = ${fmtTex1(pump.pLoss)}\\;\\tfrac{\\text{in}\\cdot\\text{lbf}}{\\text{s}} \\quad;\\quad P_{\\text{out}} = ${fmtTex1(pump.pOut)}\\;\\tfrac{\\text{in}\\cdot\\text{lbf}}{\\text{s}}`} />
+          </div>
+        </div>
+
+        <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
+          <div className="text-[12px] text-inkMuted">3. Kecepatan piston ({pump.lossPct === 0 ? 'T_p ω_p ≈ F_cyl v_cyl' : 'dengan rugi daya'})</div>
+          <div className="text-[13px] text-inkPrimary py-0.5 overflow-x-auto overflow-y-hidden">
+            <Tex math="v_{\text{cyl}} = \frac{P_{\text{out}}}{F_{\text{cyl}}} = \frac{T_p\,\omega_p - P_{\text{loss}}}{F_{\text{cyl}}}" />
+          </div>
+          <div className={`text-[13px] border-t hairline pt-2 py-0.5 overflow-x-auto overflow-y-hidden ${!pump.hasForce ? 'text-inkMuted' : pump.vCyl < 0 ? 'text-neg' : 'text-accent'}`}>
+            {pump.vCyl !== null
+              ? <Tex math={`v_{\\text{cyl}} = \\frac{${fmtTex1(pump.pOut)}\\;\\text{in}\\cdot\\text{lbf}/\\text{s}}{${fmtTexInt(pump.fCyl)}\\;\\text{lbf}} = ${fmtTex4(pump.vCyl)}\\;\\text{in/s}`} />
+              : <Tex math="v_{\text{cyl}} = \text{—}\;(\Delta p_{\text{cyl}} = 0)" />}
+          </div>
+        </div>
+
+        <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
+      </div>
+    );
+  }
+
   if (mode === 'jet' && jetSubMode === 'elbow') {
     const cosStr = elbow.cosT < -0.005 ? `(${fmtTex2(elbow.cosT)})` : fmtTex2(elbow.cosT);
     const insight = mIn < 0.05

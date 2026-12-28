@@ -32,6 +32,61 @@ export const ROCKET_PRESETS = {
   heavy: { label: 'Roket berat', m0: 120.0, mDry: 40.0, mDot: 6.0, ve: 30.0 },
 };
 
+// Contoh I MIT PSDAM Lab (2002): Pompa & silinder hidrolik (satuan imperial persis slide).
+export const PUMP_MIT_OMEGA_RPM = 1000 / (2 * Math.PI);
+
+export const PUMP_DEFAULTS = {
+  torque: 10.0,            // in·lbf
+  omegaRpm: PUMP_MIT_OMEGA_RPM, // 1000/(2π) rpm ≈ 159,155 rpm = 16,67 rad/s
+  p3: 1014.0,              // psi (ruang cap-end)
+  p4: 14.0,                // psi (ruang rod-end / atmosfer)
+  area: 10.0,              // in²
+  lossPct: 0,              // % rugi daya (0% = ideal seperti slide MIT)
+};
+
+export const PUMP_PRESETS = {
+  mit: { label: 'Contoh MIT', ...PUMP_DEFAULTS },
+  light: { label: 'Beban ringan', torque: 10.0, omegaRpm: PUMP_MIT_OMEGA_RPM, p3: 264.0, p4: 14.0, area: 10.0, lossPct: 0 },
+  loss: { label: 'Rugi 25%', torque: 10.0, omegaRpm: PUMP_MIT_OMEGA_RPM, p3: 1014.0, p4: 14.0, area: 10.0, lossPct: 25 },
+};
+
+// Contoh II MIT PSDAM Lab (2002): Pompa, motor, & silinder (mencari T_m dan ω_m).
+export const PUMP_EX2_DEFAULTS = {
+  dp: 0.5,                 // in³/rev
+  dm: 1.0,                 // in³/rev
+  torque: 7.16,            // in·lbf
+  omegaRpm: PUMP_MIT_OMEGA_RPM,
+  p3: 44.0,                // psi
+  p4: 33.2,                // psi
+  area: 5.0,               // in²
+  lossPct: 0,
+};
+
+export const PUMP_EX2_PRESETS = {
+  mit: { label: 'Contoh MIT', ...PUMP_EX2_DEFAULTS },
+  closed: { label: 'p₄ = 10 psi', ...PUMP_EX2_DEFAULTS, p4: 10.0 },
+  equalD: { label: 'D_m = D_p', ...PUMP_EX2_DEFAULTS, dm: 0.5 },
+};
+
+// Contoh III MIT PSDAM Lab (2002): Pompa, motor, & silinder dengan pengukur p₁–p₅.
+export const PUMP_EX3_DEFAULTS = {
+  dp: 0.5,                 // in³/rev
+  dm: 1.0,                 // in³/rev
+  omegaRpm: PUMP_MIT_OMEGA_RPM,
+  p1: 10.0,                // psi
+  p2: 100.0,               // psi
+  p3: 44.0,                // psi
+  p4: 44.0,                // psi
+  p5: 33.2,                // psi
+  area: 5.0,               // in²
+};
+
+export const PUMP_EX3_PRESETS = {
+  mit: { label: 'Contoh MIT', ...PUMP_EX3_DEFAULTS },
+  throttle: { label: 'Rugi katup', ...PUMP_EX3_DEFAULTS, p3: 60.0, p4: 44.0 },
+  closed: { label: 'Loop rapat', ...PUMP_EX3_DEFAULTS, p5: 10.0 },
+};
+
 export const INITIAL_TELEMETRY = {
   time: 0,
   mStored: 45.0,
@@ -67,6 +122,12 @@ export function createSimState() {
     rocketFrame: ROCKET_DEFAULTS.frame,
     rocketMass: ROCKET_DEFAULTS.m0, rocketVel: 0.0, rocketAlt: 0.0,
     rocketScroll: 0.0, rocketBurnTime: 0.0, rocketBurnout: false,
+    pumpTorque: PUMP_DEFAULTS.torque, pumpOmegaRpm: PUMP_DEFAULTS.omegaRpm,
+    pumpP3: PUMP_DEFAULTS.p3, pumpP4: PUMP_DEFAULTS.p4,
+    pumpArea: PUMP_DEFAULTS.area, pumpLossPct: PUMP_DEFAULTS.lossPct,
+    pumpSubMode: 'ex1', pumpDp: PUMP_EX2_DEFAULTS.dp, pumpDm: PUMP_EX2_DEFAULTS.dm,
+    pumpP1: PUMP_EX3_DEFAULTS.p1, pumpP2: PUMP_EX3_DEFAULTS.p2, pumpP5: PUMP_EX3_DEFAULTS.p5,
+    pumpShaftAngle: 0.0, pumpMotorAngle: 0.0, pumpPistonPos: 0.28,
     fluid: 'water', showCS: true, showParticles: true, showLabels: true, focus: 'both',
     hoverTarget: null, hoverId: null, overflowing: false, empty: false, chartTickAccum: 0,
     csRect: { x: 0, y: 0, w: 0, h: 0 },

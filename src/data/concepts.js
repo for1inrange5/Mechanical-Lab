@@ -3,7 +3,7 @@ export const CONCEPTS = {
   tank: {
     heading: 'Materi inti: Tangki statis (Fixed Control Volume)',
     intro: 'Pada Control Volume tetap, batas imajiner (CS) tidak bergerak sehingga perubahan massa hanya ditentukan oleh selisih aliran masuk dan keluar.',
-    badge: 'Topik 1 / 5 · Mass Balance',
+    badge: 'Topik 1 / 6 · Mass Balance',
     cards: [
       {
         title: '1. Control Volume (CV)',
@@ -28,7 +28,7 @@ export const CONCEPTS = {
   hydraulic: {
     heading: 'Materi inti: Sistem rem hidrolik 4 roda (Automotive Braking CV)',
     intro: 'Pada kondisi normal, manifold bercabang ke empat roda (FL, FR, BL, BR) menjaga jumlah aliran keluar sama dengan aliran masuk. Kebocoran atau gelembung udara langsung merusak keseimbangan tersebut.',
-    badge: 'Topik 2 / 5 · Boundary & Faults',
+    badge: 'Topik 2 / 6 · Boundary & Faults',
     cards: [
       {
         title: '1. Manifold 4 roda (normal)',
@@ -53,7 +53,7 @@ export const CONCEPTS = {
   moving: {
     heading: 'Materi inti: Piston bergerak (Moving Control Volume)',
     intro: 'Ketika salah satu batas CS menempel pada benda bergerak, volume CV berubah terhadap waktu.',
-    badge: 'Topik 3 / 5 · Moving CV',
+    badge: 'Topik 3 / 6 · Moving CV',
     cards: [
       {
         title: '1. Volume berubah terhadap waktu',
@@ -78,7 +78,7 @@ export const CONCEPTS = {
   jet: {
     heading: 'Materi inti: Semburan jet ke pelat/sudu (Momentum Flow)',
     intro: 'Ketika semburan air menumbuk pelat datar atau mangkuk turbin Pelton, perubahan laju momentum fluida arah-x menghasilkan gaya dorong nyata yang bisa dirasakan langsung seperti menahan beban.',
-    badge: 'Topik 4 / 5 · Momentum Flow',
+    badge: 'Topik 4 / 6 · Momentum Flow',
     cards: [
       {
         title: '1. Neraca momentum lengkap (CV tunak)',
@@ -103,7 +103,7 @@ export const CONCEPTS = {
   elbow: {
     heading: 'Materi inti: Belokan pipa / Elbow (Momentum Flow 2D)',
     intro: 'Pada belokan pipa (elbow), fluida berbelok dari arah horizontal (+x) ke sudut θ sehingga vektor momentum berubah dalam dua sumbu sekaligus. Tumpuan pipa harus memberi gaya reaksi 2D untuk menahan aliran tersebut.',
-    badge: 'Topik 4 / 5 · Elbow 2D',
+    badge: 'Topik 4 / 6 · Elbow 2D',
     cards: [
       {
         title: '1. Hukum II Newton bentuk vektor',
@@ -128,7 +128,7 @@ export const CONCEPTS = {
   rocket: {
     heading: 'Materi inti: Roket (Moving Control Volume)',
     intro: 'Pada roket, gas buang terus meninggalkan Control Volume bergerak dengan kecepatan relatif v_e. Model 1D vertikal ideal ini (tanpa drag dan tanpa gravitasi) memperlihatkan gaya dorong, berkurangnya massa, dan perbedaan kerangka acuan.',
-    badge: 'Topik 5 / 5 · Rocket CV',
+    badge: 'Topik 5 / 6 · Rocket CV',
     cards: [
       {
         title: '1. Gaya dorong dari laju momentum',
@@ -147,6 +147,81 @@ export const CONCEPTS = {
         tex: 'v_{\\text{gas,tanah}} = v_{\\text{roket}} - v_e',
         color: 'text-pos',
         body: 'Dengan arah atas positif (+): dalam acuan roket, gas selalu keluar ke bawah sebesar v_e. Dalam acuan tanah, saat v_roket < v_e gas bergerak turun, namun saat v_roket > v_e gas tampak ikut naik terhadap tanah.',
+      },
+    ],
+  },
+  pump: {
+    heading: 'Materi inti: Pompa & silinder hidrolik (Power Balance)',
+    intro: 'Contoh MIT PSDAM Lab: amati titik daya masuk (poros pompa) dan daya keluar (batang piston) yang melintasi batas sistem, lalu hubungkan selisih tekanan, gaya piston, dan kecepatannya.',
+    badge: 'Topik 6 / 6 · Power Balance',
+    cards: [
+      {
+        title: '1. Gaya piston dari selisih tekanan',
+        tex: 'F_{\\text{cyl}} = A_{\\text{cyl}}\\,(p_3 - p_4)',
+        color: 'text-amberTone',
+        body: 'Gaya bersih pada piston sama dengan luas penampang kali beda tekanan di kedua sisi ruang silinder. Pada contoh MIT: 10 in² × (1014 − 14) lbf/in² = 10.000 lbf.',
+      },
+      {
+        title: '2. Neraca daya di batas sistem',
+        tex: '\\sum P_{\\text{in}} = \\sum P_{\\text{out}} + \\sum P_{\\text{loss}} + \\frac{dE_{\\text{stored}}}{dt}',
+        color: 'text-accent',
+        body: 'Reservoir, pompa, katup, dan saluran balik berada di dalam batas sistem. Hanya poros pompa (daya masuk) dan batang piston (daya keluar) yang melintasi batas. Bila rugi dan simpanan energi kecil, T_p·ω_p ≈ F_cyl·v_cyl.',
+      },
+      {
+        title: '3. Kecepatan piston & cek satuan',
+        tex: 'v_{\\text{cyl}} \\approx \\frac{T_p\\,\\omega_p}{F_{\\text{cyl}}}',
+        color: 'text-pos',
+        body: 'Selalu konversi ω_p dari rpm ke rad/s dengan mengalikan (2π rad/rev)(1/60 min/s). Satuan (in·lbf)(rad/s) dibagi lbf langsung menghasilkan in/s (0,0167 in/s pada contoh MIT).',
+      },
+    ],
+  },
+  pumpEx2: {
+    heading: 'Materi inti: Pompa, motor, & silinder (Contoh II MIT)',
+    intro: 'Ketika sistem memiliki dua keluaran daya (poros motor dan batang piston), kontinuitas debit volumetrik dipakai bersama neraca daya untuk mencari ω_m, v_cyl, dan T_m.',
+    badge: 'Topik 6 / 6 · Example II',
+    cards: [
+      {
+        title: '1. Kontinuitas debit volumetrik',
+        tex: 'Q_p = \\omega_p D_p = Q_m = \\omega_m D_m = A_{\\text{cyl}} v_{\\text{cyl}}',
+        color: 'text-accent',
+        body: 'Karena fluida dianggap tak termampatkan dan tanpa kebocoran, debit volumetrik sama di pompa, motor, dan silinder.',
+      },
+      {
+        title: '2. Kecepatan sudut motor (ω_m)',
+        tex: '\\omega_m = \\omega_p \\frac{D_p}{D_m}',
+        color: 'text-pos',
+        body: 'Rasio perpindahan pompa terhadap motor menentukan rasio putaran. Saat D_m = 2 D_p, putaran motor turun setengahnya menjadi 500/(2π) rpm.',
+      },
+      {
+        title: '3. Neraca daya dua keluaran (T_m)',
+        tex: 'T_p \\omega_p \\approx T_m \\omega_m + (\\Delta p_{\\text{cyl}} A_{\\text{cyl}}) v_{\\text{cyl}}',
+        color: 'text-amberTone',
+        body: 'Dengan v_cyl = ω_p D_p / A_cyl, torsi motor didapat dari sisa daya pompa. Catatan: nilai 8,91 in·lbf di slide MIT memakai selisih tekanan motor langsung (atau p₄ = p₁ = 10 psi).',
+      },
+    ],
+  },
+  pumpEx3: {
+    heading: 'Materi inti: Neraca daya lokal dengan gauge p₁–p₅ (Contoh III MIT)',
+    intro: 'Dengan memasang pengukur tekanan di setiap cabang, kita dapat memilih batas CS kecil di sekitar pompa, motor, katup, atau silinder untuk menghitung tiap besaran tanpa menebak.',
+    badge: 'Topik 6 / 6 · Example III',
+    cards: [
+      {
+        title: '1. CS lokal pada pompa',
+        tex: 'T_p = \\frac{\\Delta p_p \\, Q_p}{\\omega_p} = \\frac{(p_2 - p_1) D_p}{2\\pi}',
+        color: 'text-pos',
+        body: 'Pilih batas CS mengelilingi pompa saja: daya mekanik poros T_p·ω_p seimbang dengan daya fluida Δp_p·Q_p. Dengan Δp_p = 90 psi dan D_p = 0,5 in³/rev diperoleh T_p = 7,16 in·lbf.',
+      },
+      {
+        title: '2. CS lokal pada motor & katup',
+        tex: 'T_m = \\frac{(p_2 - p_3) D_m}{2\\pi}, \\quad P_{\\text{katup}} = (p_3 - p_4) Q',
+        color: 'text-amberTone',
+        body: 'Selisih p₂ − p₃ = 56 psi menghasilkan T_m = 8,91 in·lbf. Bila p₃ > p₄, selisihnya menjadi rugi pencekikan daya di katup.',
+      },
+      {
+        title: '3. Tutup siklus tekanan (p₅ − p₁)',
+        tex: 'P_{\\text{in}} = P_m + P_{\\text{katup}} + P_{\\text{cyl}} + (p_5 - p_1)Q',
+        color: 'text-accent',
+        body: 'Karena p₅ = 33,2 psi masih lebih tinggi daripada p₁ = 10 psi, terdapat daya sisa 23,2 psi × Q ≈ 30,8 in·lbf/s yang menjelaskan selisih antara T_m = 8,91 dan 12,60 in·lbf pada Contoh II.',
       },
     ],
   },

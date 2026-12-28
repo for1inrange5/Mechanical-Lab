@@ -3,8 +3,8 @@ import { fmt1 } from '../lib/format.js';
 import { applyChartMode, createHistoryChart } from './chart.js';
 import { drawGrid } from './draw.js';
 import { resolveInspect } from './inspect.js';
-import { createHistory, createParticles, createSimState, HISTORY_LENGTH, HYDRAULIC_DEFAULTS, INITIAL_TELEMETRY, JET_ELBOW_DEFAULTS, ROCKET_DEFAULTS, ROCKET_PRESETS } from './initial.js';
-import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
+import { createHistory, createParticles, createSimState, HISTORY_LENGTH, HYDRAULIC_DEFAULTS, INITIAL_TELEMETRY, JET_ELBOW_DEFAULTS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX2_PRESETS, PUMP_EX3_DEFAULTS, PUMP_EX3_PRESETS, PUMP_PRESETS, ROCKET_DEFAULTS, ROCKET_PRESETS } from './initial.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
 import { stepPhysics } from './physics.js';
 import { drawScene } from './scenes.js';
 
@@ -36,6 +36,18 @@ export function useSimulation() {
   const [rocketMdot, setRocketMdot] = useState(ROCKET_DEFAULTS.mDot);
   const [rocketVe, setRocketVe] = useState(ROCKET_DEFAULTS.ve);
   const [rocketFrame, setRocketFrame] = useState(ROCKET_DEFAULTS.frame);
+  const [pumpTorque, setPumpTorque] = useState(PUMP_DEFAULTS.torque);
+  const [pumpOmegaRpm, setPumpOmegaRpm] = useState(PUMP_DEFAULTS.omegaRpm);
+  const [pumpP3, setPumpP3] = useState(PUMP_DEFAULTS.p3);
+  const [pumpP4, setPumpP4] = useState(PUMP_DEFAULTS.p4);
+  const [pumpArea, setPumpArea] = useState(PUMP_DEFAULTS.area);
+  const [pumpLossPct, setPumpLossPct] = useState(PUMP_DEFAULTS.lossPct);
+  const [pumpSubMode, setPumpSubModeState] = useState('ex1');
+  const [pumpDp, setPumpDp] = useState(PUMP_EX2_DEFAULTS.dp);
+  const [pumpDm, setPumpDm] = useState(PUMP_EX2_DEFAULTS.dm);
+  const [pumpP1, setPumpP1] = useState(PUMP_EX3_DEFAULTS.p1);
+  const [pumpP2, setPumpP2] = useState(PUMP_EX3_DEFAULTS.p2);
+  const [pumpP5, setPumpP5] = useState(PUMP_EX3_DEFAULTS.p5);
   const [fluid, setFluid] = useState('water');
   const [showCS, setShowCS] = useState(true);
   const [showParticles, setShowParticles] = useState(true);
@@ -104,9 +116,13 @@ export function useSimulation() {
     s.hydLeak = hydLeak; s.hydAirBubble = hydAirBubble;
     s.rocketM0 = rocketM0; s.rocketMDry = rocketMDry; s.rocketMdot = rocketMdot;
     s.rocketVe = rocketVe; s.rocketFrame = rocketFrame;
+    s.pumpTorque = pumpTorque; s.pumpOmegaRpm = pumpOmegaRpm;
+    s.pumpP3 = pumpP3; s.pumpP4 = pumpP4; s.pumpArea = pumpArea; s.pumpLossPct = pumpLossPct;
+    s.pumpSubMode = pumpSubMode; s.pumpDp = pumpDp; s.pumpDm = pumpDm;
+    s.pumpP1 = pumpP1; s.pumpP2 = pumpP2; s.pumpP5 = pumpP5;
     s.fluid = fluid; s.showCS = showCS; s.showParticles = showParticles;
     s.showLabels = showLabels; s.focus = focus;
-  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, fluid, showCS, showParticles, showLabels, focus]);
+  }, [mode, running, mIn, mOut, vJet, jetAngle, jetSubMode, elbowVIn, elbowVOut, elbowAngle, pistonVel, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, fluid, showCS, showParticles, showLabels, focus]);
 
   const syncTelemetry = useCallback((s) => {
     setTelemetry({
@@ -175,6 +191,35 @@ export function useSimulation() {
       a = mi;
       b = hyd.wheelsTotal;
       c = hyd.imbalance;
+    } else if (m === 'pump') {
+      const s = simRef.current;
+      if (s.pumpSubMode === 'ex3') {
+        const pm = computePumpGaugesPower({
+          pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpOmegaRpm: s.pumpOmegaRpm,
+          pumpP1: s.pumpP1, pumpP2: s.pumpP2, pumpP3: s.pumpP3,
+          pumpP4: s.pumpP4, pumpP5: s.pumpP5, pumpArea: s.pumpArea,
+        });
+        a = pm.pIn; b = pm.pMotor; c = pm.pCyl;
+      } else if (s.pumpSubMode === 'ex2') {
+        const pm = computePumpMotorPower({
+          pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpTorque: s.pumpTorque,
+          pumpOmegaRpm: s.pumpOmegaRpm, pumpP3: s.pumpP3, pumpP4: s.pumpP4,
+          pumpArea: s.pumpArea, pumpLossPct: s.pumpLossPct,
+        });
+        a = pm.pIn; b = pm.pMotor; c = pm.pCyl;
+      } else {
+        const pm = computePumpPower({
+          pumpTorque: s.pumpTorque,
+          pumpOmegaRpm: s.pumpOmegaRpm,
+          pumpP3: s.pumpP3,
+          pumpP4: s.pumpP4,
+          pumpArea: s.pumpArea,
+          pumpLossPct: s.pumpLossPct,
+        });
+        a = pm.pIn;
+        b = pm.pOut;
+        c = pm.pLoss;
+      }
     } else if (m === 'jet' && simRef.current.jetSubMode === 'elbow') {
       const s = simRef.current;
       const el = computeElbowMomentum({
@@ -270,6 +315,58 @@ export function useSimulation() {
     resetRocketRun(preset.m0, preset.mDry, preset.mDot, preset.ve);
   }, [resetRocketRun]);
 
+  const applyPumpPreset = useCallback((presetKey) => {
+    const s = simRef.current;
+    const sub = s.pumpSubMode;
+    if (sub === 'ex2') {
+      const preset = PUMP_EX2_PRESETS[presetKey];
+      if (!preset) return;
+      s.pumpDp = preset.dp; s.pumpDm = preset.dm; s.pumpTorque = preset.torque;
+      s.pumpOmegaRpm = preset.omegaRpm; s.pumpP3 = preset.p3; s.pumpP4 = preset.p4;
+      s.pumpArea = preset.area; s.pumpLossPct = preset.lossPct; s.pumpPistonPos = 0.28;
+      setPumpDp(preset.dp); setPumpDm(preset.dm); setPumpTorque(preset.torque);
+      setPumpOmegaRpm(preset.omegaRpm); setPumpP3(preset.p3); setPumpP4(preset.p4);
+      setPumpArea(preset.area); setPumpLossPct(preset.lossPct);
+    } else if (sub === 'ex3') {
+      const preset = PUMP_EX3_PRESETS[presetKey];
+      if (!preset) return;
+      s.pumpDp = preset.dp; s.pumpDm = preset.dm; s.pumpOmegaRpm = preset.omegaRpm;
+      s.pumpP1 = preset.p1; s.pumpP2 = preset.p2; s.pumpP3 = preset.p3;
+      s.pumpP4 = preset.p4; s.pumpP5 = preset.p5; s.pumpArea = preset.area; s.pumpPistonPos = 0.28;
+      setPumpDp(preset.dp); setPumpDm(preset.dm); setPumpOmegaRpm(preset.omegaRpm);
+      setPumpP1(preset.p1); setPumpP2(preset.p2); setPumpP3(preset.p3);
+      setPumpP4(preset.p4); setPumpP5(preset.p5); setPumpArea(preset.area);
+    } else {
+      const preset = PUMP_PRESETS[presetKey];
+      if (!preset) return;
+      s.pumpTorque = preset.torque;
+      s.pumpOmegaRpm = preset.omegaRpm;
+      s.pumpP3 = preset.p3;
+      s.pumpP4 = preset.p4;
+      s.pumpArea = preset.area;
+      s.pumpLossPct = preset.lossPct;
+      s.pumpPistonPos = 0.28;
+      setPumpTorque(preset.torque);
+      setPumpOmegaRpm(preset.omegaRpm);
+      setPumpP3(preset.p3);
+      setPumpP4(preset.p4);
+      setPumpArea(preset.area);
+      setPumpLossPct(preset.lossPct);
+    }
+    seedHistory('pump', mIn, mOut, vJet, jetAngle);
+  }, [jetAngle, mIn, mOut, seedHistory, vJet]);
+
+  const setPumpSubMode = useCallback((nextSub) => {
+    const sub = nextSub === 'ex2' || nextSub === 'ex3' ? nextSub : 'ex1';
+    const s = simRef.current;
+    s.pumpSubMode = sub;
+    s.pumpShaftAngle = 0;
+    s.pumpMotorAngle = 0;
+    setPumpSubModeState(sub);
+    clearInspect();
+    applyPumpPreset('mit');
+  }, [applyPumpPreset, clearInspect]);
+
   const switchScenario = useCallback((nextMode) => {
     setMode(nextMode);
     const s = simRef.current;
@@ -303,12 +400,18 @@ export function useSimulation() {
       setRocketFrame(ROCKET_DEFAULTS.frame);
       s.rocketFrame = ROCKET_DEFAULTS.frame;
       resetRocketRun(ROCKET_DEFAULTS.m0, ROCKET_DEFAULTS.mDry, ROCKET_DEFAULTS.mDot, ROCKET_DEFAULTS.ve);
+    } else if (nextMode === 'pump') {
+      s.pumpSubMode = 'ex1';
+      setPumpSubModeState('ex1');
+      applyPumpPreset('mit');
+      s.pumpShaftAngle = 0;
+      s.pumpMotorAngle = 0;
     } else {
       s.jetSubMode = 'plate';
       setJetSubModeState('plate');
       setMIn(5.0); setVJet(10.0); setJetAngle(90); seedHistory('jet', 5.0, 5.0, 10.0, 90);
     }
-  }, [clearInspect, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
+  }, [applyPumpPreset, clearInspect, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
 
   const handleReset = useCallback(() => {
     const s = simRef.current;
@@ -341,6 +444,11 @@ export function useSimulation() {
       s.rocketFrame = ROCKET_DEFAULTS.frame;
       resetRocketRun(ROCKET_DEFAULTS.m0, ROCKET_DEFAULTS.mDry, ROCKET_DEFAULTS.mDot, ROCKET_DEFAULTS.ve);
     }
+    else if (mode === 'pump') {
+      applyPumpPreset('mit');
+      s.pumpShaftAngle = 0;
+      s.pumpMotorAngle = 0;
+    }
     else if (mode === 'jet' && jetSubMode === 'elbow') {
       s.elbowVIn = JET_ELBOW_DEFAULTS.vIn;
       s.elbowVOut = JET_ELBOW_DEFAULTS.vOut;
@@ -352,7 +460,7 @@ export function useSimulation() {
       seedHistory('jet', JET_ELBOW_DEFAULTS.mIn, JET_ELBOW_DEFAULTS.mIn, vJet, jetAngle);
     }
     else { setMIn(5.0); setVJet(10.0); setJetAngle(90); seedHistory('jet', 5.0, 5.0, 10.0, 90); }
-  }, [clearInspect, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
+  }, [applyPumpPreset, clearInspect, jetSubMode, mode, resetRocketRun, seedHistory, syncTelemetry, vJet, jetAngle]);
 
   // Keyboard shortcuts (Space, R) — jangan membajak kontrol interaktif atau shortcut browser.
   useEffect(() => {
@@ -385,7 +493,7 @@ export function useSimulation() {
       applyInspectAt(lastPointerRef.current.clientX, lastPointerRef.current.clientY);
     });
     return () => cancelAnimationFrame(raf);
-  }, [applyInspectAt, mode, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
+  }, [applyInspectAt, mode, jetSubMode, elbowAngle, elbowVIn, elbowVOut, hydBoundary, hydFrontBias, hydLeak, hydAirBubble, rocketFrame, rocketMdot, rocketVe, pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct, showCS, showLabels, mIn, mOut, jetAngle, telemetry.empty, telemetry.overflowing, telemetry.rocketBurnout]);
 
   // Initialize Chart.js once
   useEffect(() => {
@@ -395,11 +503,11 @@ export function useSimulation() {
     return () => { chart.destroy(); chartObjRef.current = null; };
   }, []);
 
-  // Update Chart.js config when switching mode or jet sub-mode
+  // Update Chart.js config when switching mode or sub-mode
   useEffect(() => {
     if (!chartObjRef.current) return;
-    applyChartMode(chartObjRef.current, mode, jetSubMode);
-  }, [mode, jetSubMode]);
+    applyChartMode(chartObjRef.current, mode, jetSubMode, pumpSubMode);
+  }, [mode, jetSubMode, pumpSubMode]);
 
   // Main 60fps Simulation & Canvas Loop
   useEffect(() => {
@@ -473,6 +581,11 @@ export function useSimulation() {
     rocketM0, setRocketM0, rocketMDry, setRocketMDry,
     rocketMdot, setRocketMdot, rocketVe, setRocketVe,
     rocketFrame, setRocketFrame, applyRocketPreset,
+    pumpTorque, setPumpTorque, pumpOmegaRpm, setPumpOmegaRpm,
+    pumpP3, setPumpP3, pumpP4, setPumpP4, pumpArea, setPumpArea,
+    pumpLossPct, setPumpLossPct, applyPumpPreset,
+    pumpSubMode, setPumpSubMode, pumpDp, setPumpDp, pumpDm, setPumpDm,
+    pumpP1, setPumpP1, pumpP2, setPumpP2, pumpP5, setPumpP5,
     fluid, setFluid, showCS, setShowCS, showParticles, setShowParticles,
     showLabels, setShowLabels, focus, setFocus,
     telemetry, inspectInfo,

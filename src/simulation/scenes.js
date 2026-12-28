@@ -1,8 +1,8 @@
 // Adegan (scene) penggambaran tiap skenario simulasi di Canvas 2D.
 import { FLUIDS } from '../data/fluids.js';
-import { fmt1, fmtFlow, fmtSigned1 } from '../lib/format.js';
+import { fmt1, fmt4, fmtFlow, fmtInt, fmtSigned1 } from '../lib/format.js';
 import { drawArrow, drawCSBox, drawDottedText } from './draw.js';
-import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
 import { drawHoverHighlight, markLabel, markPart, markTextLabel, mathTagWithInspect, resetInspect, tagWithInspect } from './inspect.js';
 
 export function drawTankScene(ctx, s, parts, viewW, viewH) {
@@ -1640,6 +1640,1053 @@ export function drawElbowScene(ctx, s, parts, viewW, viewH) {
   }
 }
 
+export function drawPumpScene(ctx, s, parts, viewW, viewH) {
+  const fl = FLUIDS[s.fluid];
+  const narrow = viewW < 520;
+  const veryNarrow = viewW < 340;
+  const veryShort = viewH < 285;
+  const pm = computePumpPower({
+    pumpTorque: s.pumpTorque,
+    pumpOmegaRpm: s.pumpOmegaRpm,
+    pumpP3: s.pumpP3,
+    pumpP4: s.pumpP4,
+    pumpArea: s.pumpArea,
+    pumpLossPct: s.pumpLossPct,
+  });
+
+  // Kotak batas sistem (Control Surface) — menyisakan ruang di atas untuk Power in & kanan untuk Power out.
+  const csX = narrow ? 10 : Math.max(24, Math.round(viewW * 0.04));
+  const rightMargin = veryNarrow ? 66 : narrow ? 78 : 158;
+  const csW = Math.max(196, viewW - csX - rightMargin);
+  const csY = veryShort ? 72 : narrow ? 84 : 104;
+  const bottomPad = narrow ? 18 : 26;
+  const csH = Math.max(146, viewH - csY - bottomPad);
+  const csRight = csX + csW;
+  const csBot = csY + csH;
+
+  // Geometri komponen di dalam batas sistem (proporsional terhadap csW & csH).
+  const resX = csX + csW * 0.035;
+  const resW = csW * 0.23;
+  const resH = narrow ? (veryShort ? 42 : 50) : 68;
+  const resY = csBot - resH - (narrow ? 10 : 16);
+  const resFluidY = resY + resH * 0.42;
+
+  const pipeY = csY + csH * (narrow ? 0.37 : 0.38);
+  const pipeThick = narrow ? 3.5 : 5;
+  const pumpR = narrow ? (veryShort ? 14 : 17) : 25;
+  const pumpCX = resX + resW * 0.62;
+  const suctionX = resX + resW * 0.16;
+
+  const valveX = csX + csW * 0.385;
+  const valveHW = narrow ? 11 : 19;
+  const valveHH = narrow ? 9 : 14;
+  const returnInX = resX + resW * 0.78;
+  const returnElbowY = (pipeY + valveHH + resY) * 0.5;
+
+  const gaugeX = csX + csW * (narrow ? 0.5 : 0.55);
+  const gaugeR = narrow ? 11 : 16;
+  const gaugeCY = pipeY - (narrow ? 28 : 42);
+
+  const cylX = csX + csW * 0.65;
+  const jointMargin = narrow ? 10 : 18;
+  const cylRight = csRight - (narrow ? 22 : 42);
+  const cylW = Math.max(54, cylRight - cylX);
+  const cylH = narrow ? (veryShort ? 34 : 42) : 62;
+  const cylY = pipeY - cylH / 2;
+  const pHeadW = narrow ? 10 : 18;
+  const pistonX = cylX + 3 + s.pumpPistonPos * Math.max(10, cylW - pHeadW - 9);
+  const jointX = csRight - jointMargin;
+  const clevisR = narrow ? 4.5 : 6.5;
+  const rodH = narrow ? 5 : 8;
+  const shaftTopY = csY - (narrow ? 15 : 22);
+
+  // Hitbox komponen belakang (untuk inspeksi hover / tap).
+  markPart(s, 'reservoir', { x: resX, y: resY, w: resW, h: resH });
+  markPart(s, 'shaft', { x: pumpCX - 8, y: shaftTopY, w: 16, h: Math.max(10, (pipeY - pumpR) - shaftTopY) });
+  markPart(s, 'pump', { x: pumpCX - pumpR - 2, y: pipeY - pumpR - 2, w: pumpR * 2 + 4, h: pumpR * 2 + 4 });
+  markPart(s, 'valve', { x: valveX - valveHW - 2, y: pipeY - valveHH - (narrow ? 10 : 16), w: valveHW * 2 + 4, h: valveHH * 2 + (narrow ? 14 : 20) });
+  markPart(s, 'returnLine', { x: returnInX - 6, y: returnElbowY - 8, w: Math.max(12, valveX - returnInX + 12), h: Math.max(16, resFluidY - returnElbowY + 12) });
+  markPart(s, 'gauge', { x: gaugeX - gaugeR - 4, y: gaugeCY - gaugeR - 4, w: (gaugeR + 4) * 2, h: (pipeY - gaugeCY) + gaugeR + 8 });
+  markPart(s, 'cylinder', { x: cylX, y: cylY, w: cylW, h: cylH });
+  markPart(s, 'p3Chamber', { x: cylX + 2, y: cylY + 2, w: Math.max(6, pistonX - cylX - 2), h: cylH - 4 }, { x: cylX + 2, y: cylY + 2, w: Math.max(6, pistonX - cylX - 2), h: cylH - 4 }, 'fg');
+  markPart(s, 'p4Chamber', { x: pistonX + pHeadW, y: cylY + 2, w: Math.max(6, cylRight - (pistonX + pHeadW) - 2), h: cylH - 4 }, { x: pistonX + pHeadW, y: cylY + 2, w: Math.max(6, cylRight - (pistonX + pHeadW) - 2), h: cylH - 4 }, 'fg');
+  markPart(s, 'pistonHead', { x: pistonX, y: cylY + 2, w: pHeadW, h: cylH - 4 }, { x: pistonX, y: cylY + 2, w: pHeadW, h: cylH - 4 }, 'fg');
+  markPart(s, 'rod', { x: pistonX + pHeadW, y: pipeY - clevisR - 2, w: Math.max(12, (jointX + clevisR) - (pistonX + pHeadW)), h: clevisR * 2 + 4 }, { x: pistonX + pHeadW, y: pipeY - rodH / 2, w: Math.max(12, jointX - (pistonX + pHeadW)), h: rodH }, 'fg');
+
+  // Sorotan CV halus saat fokus/hover CV.
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  // Warna fluida utama (mengikuti pilihan Fluida kerja di sidebar).
+  const fluidStroke = pm.pIn > 0.05 ? fl.top : 'rgba(161, 161, 166, 0.5)';
+
+  // Saluran hisap: reservoir -> naik -> kanan -> pompa.
+  ctx.save();
+  ctx.strokeStyle = fluidStroke;
+  ctx.lineWidth = pipeThick;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(suctionX, resFluidY + 12);
+  ctx.lineTo(suctionX, pipeY);
+  ctx.lineTo(pumpCX - pumpR, pipeY);
+  ctx.stroke();
+
+  // Saluran bertekanan: pompa -> katup -> tee gauge -> port kiri silinder.
+  ctx.beginPath();
+  ctx.moveTo(pumpCX + pumpR, pipeY);
+  ctx.lineTo(valveX - valveHW, pipeY);
+  ctx.moveTo(valveX + valveHW, pipeY);
+  ctx.lineTo(cylX, pipeY);
+  ctx.stroke();
+
+  // Saluran balik / bypass (putus-putus persis diagram MIT; menyala merah-amber saat ada rugi daya).
+  ctx.strokeStyle = pm.lossFrac > 0.005 ? 'rgba(229, 72, 77, 0.85)' : 'rgba(237, 237, 237, 0.34)';
+  ctx.lineWidth = narrow ? 2 : 2.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(valveX, pipeY + valveHH);
+  ctx.lineTo(valveX, returnElbowY);
+  ctx.lineTo(returnInX, returnElbowY);
+  ctx.lineTo(returnInX, resFluidY + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Reservoir (tangki terbuka dengan permukaan bergelombang).
+  ctx.save();
+  ctx.fillStyle = '#151518';
+  ctx.fillRect(resX, resY, resW, resH);
+  ctx.fillStyle = fl.tint;
+  ctx.beginPath();
+  ctx.moveTo(resX + 2, resY + resH - 2);
+  ctx.lineTo(resX + 2, resFluidY);
+  const waves = narrow ? 4 : 6;
+  for (let i = 0; i <= waves; i++) {
+    const wx = resX + 2 + ((resW - 4) * i) / waves;
+    const wy = resFluidY + (i % 2 === 0 ? -2.2 : 2.2);
+    ctx.lineTo(wx, wy);
+  }
+  ctx.lineTo(resX + resW - 2, resY + resH - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = fl.top;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(resX + 2, resFluidY);
+  for (let i = 0; i <= waves; i++) {
+    const wx = resX + 2 + ((resW - 4) * i) / waves;
+    const wy = resFluidY + (i % 2 === 0 ? -2.2 : 2.2);
+    ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.5)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(resX, resY);
+  ctx.lineTo(resX, resY + resH);
+  ctx.lineTo(resX + resW, resY + resH);
+  ctx.lineTo(resX + resW, resY);
+  ctx.stroke();
+  if (s.showLabels) {
+    ctx.font = `400 ${narrow ? 9.5 : 11}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = '#ededed';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(narrow ? 'Res.' : 'Reservoir', resX + resW / 2, resFluidY + (resY + resH - resFluidY) * 0.55);
+  }
+  ctx.restore();
+
+  // Silinder hidrolik: ruang cap-end (p3), ruang rod-end (p4), piston & batang berarsir.
+  ctx.save();
+  ctx.fillStyle = '#151518';
+  ctx.fillRect(cylX, cylY, cylW, cylH);
+  // Ruang p3 (bertekanan tinggi bila p3 > p4)
+  const p3Alpha = pm.p3 > pm.p4 ? Math.min(0.62, 0.24 + (pm.dp / 2000) * 0.35) : 0.14;
+  ctx.save();
+  ctx.globalAlpha = p3Alpha;
+  ctx.fillStyle = pm.p3 > pm.p4 ? fl.top : '#52525b';
+  ctx.fillRect(cylX + 2, cylY + 2, Math.max(0, pistonX - cylX - 2), cylH - 4);
+  ctx.restore();
+  // Ruang p4 (tekanan balik)
+  ctx.fillStyle = 'rgba(237, 237, 237, 0.04)';
+  ctx.fillRect(pistonX + pHeadW, cylY + 2, Math.max(0, cylRight - (pistonX + pHeadW) - 2), cylH - 4);
+
+  // Dinding silinder (celah kecil di kiri untuk saluran masuk & di kanan untuk batang piston).
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cylX, cylY); ctx.lineTo(cylRight, cylY);
+  ctx.moveTo(cylX, cylY + cylH); ctx.lineTo(cylRight, cylY + cylH);
+  ctx.moveTo(cylX, cylY); ctx.lineTo(cylX, pipeY - pipeThick * 0.7);
+  ctx.moveTo(cylX, pipeY + pipeThick * 0.7); ctx.lineTo(cylX, cylY + cylH);
+  ctx.moveTo(cylRight, cylY); ctx.lineTo(cylRight, pipeY - rodH / 2 - 2);
+  ctx.moveTo(cylRight, pipeY + rodH / 2 + 2); ctx.lineTo(cylRight, cylY + cylH);
+  ctx.stroke();
+
+  // Batang piston berarsir + kepala piston berarsir.
+  const drawHatchedRect = (rx, ry, rw, rh, step = 6) => {
+    ctx.save();
+    ctx.fillStyle = '#2a2a30';
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.beginPath();
+    ctx.rect(rx, ry, rw, rh);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.34)';
+    ctx.lineWidth = 1;
+    for (let dx = -rh; dx < rw + rh; dx += step) {
+      ctx.beginPath();
+      ctx.moveTo(rx + dx, ry + rh);
+      ctx.lineTo(rx + dx + rh, ry);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(rx, ry, rw, rh);
+  };
+  drawHatchedRect(pistonX + pHeadW, pipeY - rodH / 2, Math.max(0, jointX - (pistonX + pHeadW)), rodH, 5);
+  drawHatchedRect(pistonX, cylY + 3, pHeadW, cylH - 6, 5);
+
+  // Engsel ujung batang (clevis joint) di dalam batas kanan CS.
+  ctx.fillStyle = '#18181b';
+  ctx.strokeStyle = '#ededed';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(jointX, pipeY, clevisR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ededed';
+  ctx.beginPath();
+  ctx.arc(jointX, pipeY, clevisR * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Partikel aliran pada saluran utama (0..47) dan saluran balik rugi daya (48..67).
+  if (s.showParticles && pm.pIn > 0.05) {
+    const segLen1 = resFluidY + 12 - pipeY;
+    const segLen2 = (pumpCX - pumpR) - suctionX;
+    const segLen3 = cylX - (pumpCX + pumpR);
+    const totalLen = Math.max(1, segLen1 + segLen2 + segLen3);
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (i < 48) {
+        if (pm.omegaRpm <= 0.5) continue;
+        const d = p.t * totalLen;
+        let px; let py;
+        if (d < segLen1) {
+          px = suctionX + p.lane * 2.5;
+          py = (resFluidY + 12) - d;
+        } else if (d < segLen1 + segLen2) {
+          px = suctionX + (d - segLen1);
+          py = pipeY + p.lane * 2.5;
+        } else {
+          px = (pumpCX + pumpR) + (d - segLen1 - segLen2);
+          py = pipeY + p.lane * 2.5;
+        }
+        ctx.fillStyle = '#4cc38a';
+        ctx.beginPath();
+        ctx.arc(px, py, narrow ? 1.4 : 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pm.lossFrac > 0.005) {
+        const l1 = returnElbowY - (pipeY + valveHH);
+        const l2 = Math.max(0, valveX - returnInX);
+        const l3 = Math.max(0, resFluidY - returnElbowY);
+        const lTot = Math.max(1, l1 + l2 + l3);
+        const d = p.t * lTot;
+        let px; let py;
+        if (d < l1) { px = valveX; py = (pipeY + valveHH) + d; }
+        else if (d < l1 + l2) { px = valveX - (d - l1); py = returnElbowY; }
+        else { px = returnInX; py = returnElbowY + (d - l1 - l2); }
+        ctx.fillStyle = '#e5484d';
+        ctx.beginPath();
+        ctx.arc(px, py, narrow ? 1.5 : 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Pompa hidrolik + poros vertikal menembus batas atas CS.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+  ctx.lineWidth = narrow ? 3 : 4;
+  ctx.beginPath();
+  ctx.moveTo(pumpCX, pipeY - pumpR);
+  ctx.lineTo(pumpCX, shaftTopY);
+  ctx.stroke();
+
+  // Panah putar melengkung pada poros di atas pompa.
+  const arcY = (csY + shaftTopY) * 0.5 + 2;
+  ctx.strokeStyle = '#4cc38a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(pumpCX, arcY, narrow ? 10 : 14, narrow ? 3.5 : 4.5, 0, Math.PI * 0.15, Math.PI * 1.15);
+  ctx.stroke();
+  // Panah kecil masuk daya di puncak poros.
+  drawArrow(ctx, pumpCX, shaftTopY - (narrow ? 6 : 8), pumpCX, csY - 3, '#4cc38a', 2);
+
+  // Badan pompa melingkar + rotor berputar.
+  ctx.fillStyle = '#1f1f24';
+  ctx.strokeStyle = '#d99b26';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(pumpCX, pipeY, pumpR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Sudu impeller berputar sesuai s.pumpShaftAngle.
+  ctx.strokeStyle = 'rgba(217, 155, 38, 0.72)';
+  ctx.lineWidth = 1.6;
+  for (let k = 0; k < 4; k++) {
+    const ang = s.pumpShaftAngle + (k * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(pumpCX, pipeY);
+    ctx.lineTo(pumpCX + Math.cos(ang) * (pumpR - 5), pipeY + Math.sin(ang) * (pumpR - 5));
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath();
+  ctx.arc(pumpCX, pipeY, narrow ? 3 : 4, 0, Math.PI * 2);
+  ctx.fill();
+  if (s.showLabels && !narrow) {
+    ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#ededed';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Pompa', pumpCX, pipeY + pumpR + 5);
+  }
+  ctx.restore();
+
+  // Simbol katup kupu-kupu (bowtie) + pegangan T.
+  ctx.save();
+  ctx.fillStyle = '#25252b';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.6)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(valveX - valveHW, pipeY - valveHH);
+  ctx.lineTo(valveX + valveHW, pipeY + valveHH);
+  ctx.lineTo(valveX + valveHW, pipeY - valveHH);
+  ctx.lineTo(valveX - valveHW, pipeY + valveHH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Tangkai & handwheel katup.
+  const stemY = pipeY - valveHH - (narrow ? 9 : 14);
+  ctx.beginPath();
+  ctx.moveTo(valveX, pipeY - 2);
+  ctx.lineTo(valveX, stemY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(valveX, stemY, narrow ? 9 : 14, narrow ? 2.6 : 3.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (s.showLabels && !narrow) {
+    ctx.font = '400 10px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#a1a1a6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Katup', valveX, stemY - 5);
+  }
+  ctx.restore();
+
+  // Pengukur tekanan p3 (dial analog).
+  ctx.save();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+  ctx.lineWidth = narrow ? 2 : 3;
+  ctx.beginPath();
+  ctx.moveTo(gaugeX, pipeY);
+  ctx.lineTo(gaugeX, gaugeCY + gaugeR);
+  ctx.stroke();
+  ctx.fillStyle = '#141417';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.65)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(gaugeX, gaugeCY, gaugeR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Jarum gauge mengikuti p3 (0..3000 psi).
+  const pFrac = Math.max(0, Math.min(1, pm.p3 / 3000));
+  const needleAng = Math.PI * 0.78 + pFrac * Math.PI * 1.44;
+  ctx.strokeStyle = '#d99b26';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(gaugeX, gaugeCY);
+  ctx.lineTo(gaugeX + Math.cos(needleAng) * (gaugeR - 3.5), gaugeCY + Math.sin(needleAng) * (gaugeR - 3.5));
+  ctx.stroke();
+  ctx.fillStyle = '#ededed';
+  ctx.beginPath();
+  ctx.arc(gaugeX, gaugeCY, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Kotak batas sistem (Control Surface).
+  const csLabels = drawCSBox(
+    ctx, s, csX, csY, csW, csH,
+    narrow ? 'CS · Batas sistem' : 'CS · Batas sistem (Control Surface)',
+    false,
+    { csBelow: true, csBelowY: csBot + (narrow ? 14 : 18), csAlign: 'left', labelPill: true },
+  );
+  markLabel(s, 'csLabel', csLabels.csLabel);
+
+  // Penanda oval biru-hijau / biru-amber tepat di tempat daya melintasi batas CS (persis diagram MIT).
+  const drawCrossingRing = (mx, my, color, id) => {
+    const rx = narrow ? 7 : 10;
+    const ry = narrow ? 4.5 : 6;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    markLabel(s, id, { x: mx - rx - 3, y: my - ry - 3, w: (rx + 3) * 2, h: (ry + 3) * 2 }, 3, 3);
+  };
+  drawCrossingRing(pumpCX, csY, '#4cc38a', 'powerInMarker');
+  drawCrossingRing(csRight, pipeY, '#d99b26', 'powerOutMarker');
+
+  // Panah gaya piston F_cyl melintasi batas kanan CS.
+  if (pm.hasForce) {
+    const dir = pm.dp >= 0 ? 1 : -1;
+    const arrowLen = veryNarrow ? 42 : narrow ? 52 : Math.min(82, 42 + (Math.abs(pm.fCyl) / 15000) * 40);
+    const startX = dir > 0 ? jointX + clevisR + 1 : csRight + arrowLen - 6;
+    const endX = dir > 0 ? Math.min(viewW - 10, startX + arrowLen) : jointX + clevisR + 2;
+    drawArrow(ctx, startX, pipeY, endX, pipeY, dir > 0 ? '#d99b26' : '#e5484d', narrow ? 2.4 : 3.2);
+  }
+
+  // Koordinat perpindahan x di atas engsel batang piston.
+  if (s.showLabels) {
+    const xBaseY = pipeY - (narrow ? 20 : 28);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(jointX, pipeY - clevisR - 3);
+    ctx.lineTo(jointX, xBaseY);
+    ctx.stroke();
+    drawArrow(ctx, jointX, xBaseY, jointX + (narrow ? 14 : 20), xBaseY, '#ededed', 1.3);
+    ctx.font = `500 ${narrow ? 10 : 11}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = '#ededed';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('x', jointX + (narrow ? 7 : 10), xBaseY - 2);
+    markTextLabel(s, 'xAxisLabel', ctx, 'x', jointX + (narrow ? 7 : 10), xBaseY - 2, 11);
+    ctx.restore();
+  }
+
+  // Tag & pointer untuk seluruh besaran penting.
+  if (s.showLabels) {
+    // T_p & ω_p di atas poros pompa (di luar batas atas CS).
+    const omegaText = pm.isExactMitOmega ? ' = 1000/(2π) rpm' : ` = ${fmt1(pm.omegaRpm)} rpm`;
+    if (narrow) {
+      mathTagWithInspect(ctx, s, 'torqueTag', 8, veryShort ? 16 : 19, 'T', 'p', false, ` = ${fmt1(pm.torque)} in·lbf`, '#4cc38a', 'left');
+      mathTagWithInspect(ctx, s, 'omegaTag', 8, veryShort ? 39 : 44, 'ω', 'p', false, pm.isExactMitOmega ? ' = 159 rpm' : ` = ${fmt1(pm.omegaRpm)} rpm`, '#4cc38a', 'left');
+    } else {
+      mathTagWithInspect(ctx, s, 'torqueTag', pumpCX, 22, 'T', 'p', false, ` = ${fmt1(pm.torque)} in·lbf`, '#4cc38a', 'center');
+      mathTagWithInspect(ctx, s, 'omegaTag', pumpCX, 48, 'ω', 'p', false, omegaText, '#4cc38a', 'center');
+    }
+
+    // Power in label + pointer garis tipis menuju titik tembus poros.
+    const pinTagX = narrow ? Math.min(viewW - 44, Math.max(pumpCX + 88, viewW * 0.62)) : pumpCX + 128;
+    const pinTagY = veryShort ? 42 : narrow ? 48 : 62;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(76, 195, 138, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pinTagX - (narrow ? 30 : 42), pinTagY + 4);
+    ctx.lineTo(pumpCX + (narrow ? 8 : 11), csY - 3);
+    ctx.stroke();
+    ctx.restore();
+    tagWithInspect(ctx, s, 'powerInTag', pinTagX, pinTagY, narrow ? 'Power in' : 'Power in (poros)', '#4cc38a', 'center');
+
+    // Power out label + pointer menuju titik tembus batang piston (geser kanan agar bebas dari panah x).
+    const poutTagX = narrow ? Math.min(viewW - 24, csRight + 34) : csRight + 86;
+    const poutTagY = pipeY - (narrow ? 44 : 52);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(217, 155, 38, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(poutTagX - (narrow ? 10 : 18), poutTagY + 9);
+    ctx.lineTo(csRight + 4, pipeY - (narrow ? 6 : 8));
+    ctx.stroke();
+    ctx.restore();
+    tagWithInspect(ctx, s, 'powerOutTag', poutTagX, poutTagY, narrow ? 'P_out' : 'Power out', '#d99b26', 'center');
+
+    // Label F_cyl di bawah panah kanan (rapikan agar terpisah dari p3 dan A_cyl di mobile).
+    const fLabel = !pm.hasForce
+      ? ' = 0'
+      : narrow
+        ? `=${fmtInt(pm.fCyl)}`
+        : ` = ${fmtInt(pm.fCyl)} lbf`;
+    mathTagWithInspect(
+      ctx, s, 'fCylTag',
+      narrow ? viewW - 6 : csRight + 14,
+      pipeY + (narrow ? 26 : 34),
+      'F', 'cyl', false, fLabel,
+      pm.dp < 0 ? '#e5484d' : '#d99b26',
+      narrow ? 'right' : 'left',
+    );
+
+    // Label p3 di bawah tee gauge.
+    mathTagWithInspect(
+      ctx, s, 'gauge',
+      narrow ? Math.max(46, gaugeX - 8) : gaugeX,
+      pipeY + (narrow ? 26 : 28),
+      'p', '3', false,
+      narrow ? `=${fmtInt(pm.p3)}` : ` = ${fmtInt(pm.p3)} psi`,
+      '#ededed', 'center',
+    );
+
+    // Label p4 dengan pointer masuk ke ruang rod-end.
+    const p4AnchorX = Math.min(cylRight - 8, Math.max(pistonX + pHeadW + 6, cylX + cylW * 0.68));
+    const p4TagY = cylY - (narrow ? 22 : 26);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(p4AnchorX, p4TagY + 9);
+    ctx.lineTo(p4AnchorX, cylY + cylH * 0.3);
+    ctx.stroke();
+    ctx.restore();
+    mathTagWithInspect(
+      ctx, s, 'p4Chamber',
+      narrow ? Math.min(csRight - 14, p4AnchorX - 6) : p4AnchorX,
+      p4TagY,
+      'p', '4', false,
+      narrow ? `=${fmtInt(pm.p4)}` : ` = ${fmtInt(pm.p4)} psi`,
+      '#a1a1a6', 'center',
+    );
+
+    // Label luas penampang A_cyl di bawah silinder (lebih ringkas pada mobile agar tidak menumpuk F_cyl).
+    mathTagWithInspect(
+      ctx, s, 'cylinder',
+      cylX + cylW * 0.5,
+      cylY + cylH + (narrow ? 28 : 24),
+      'A', narrow ? '' : 'cyl', false,
+      narrow ? `=${fmt1(pm.area)}in²` : ` = ${fmt1(pm.area)} in²`,
+      '#38bdf8', 'center',
+    );
+
+    // Ringkasan v_cyl kecil di kanan bawah (desktop) agar pelajar langsung melihat keluaran utama.
+    if (!narrow) {
+      const vStr = pm.vCyl !== null ? ` = ${fmt4(pm.vCyl)} in/s` : ' = — (Δp=0)';
+      mathTagWithInspect(ctx, s, 'rod', csRight + 14, pipeY + 62, 'v', 'cyl', false, vStr, '#38bdf8', 'left');
+    }
+  }
+}
+
+// Adegan untuk Contoh II (Pompa, motor, & silinder) dan Contoh III (dengan gauge p1–p5 & CS lokal pompa).
+function drawPumpMotorScene(ctx, s, parts, viewW, viewH) {
+  const fl = FLUIDS[s.fluid];
+  const isEx3 = s.pumpSubMode === 'ex3';
+  const narrow = viewW < 520;
+  const veryNarrow = viewW < 340;
+  const veryShort = viewH < 285;
+  const pm = isEx3
+    ? computePumpGaugesPower({
+      pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpOmegaRpm: s.pumpOmegaRpm,
+      pumpP1: s.pumpP1, pumpP2: s.pumpP2, pumpP3: s.pumpP3,
+      pumpP4: s.pumpP4, pumpP5: s.pumpP5, pumpArea: s.pumpArea,
+    })
+    : computePumpMotorPower({
+      pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpTorque: s.pumpTorque,
+      pumpOmegaRpm: s.pumpOmegaRpm, pumpP3: s.pumpP3, pumpP4: s.pumpP4,
+      pumpArea: s.pumpArea, pumpLossPct: s.pumpLossPct,
+    });
+
+  const csX = narrow ? 10 : Math.max(20, Math.round(viewW * 0.03));
+  const rightMargin = veryNarrow ? 62 : narrow ? 72 : 150;
+  const csW = Math.max(200, viewW - csX - rightMargin);
+  const csY = veryShort ? 78 : narrow ? 90 : 114;
+  const bottomPad = narrow ? 18 : 26;
+  const csH = Math.max(140, viewH - csY - bottomPad);
+  const csRight = csX + csW;
+  const csBot = csY + csH;
+
+  const pipeY = csY + csH * (narrow ? 0.39 : 0.41);
+  const pipeThick = narrow ? 3 : 4.5;
+  const resX = csX + csW * 0.025;
+  const resW = csW * (isEx3 ? 0.19 : 0.21);
+  const resH = narrow ? (veryShort ? 40 : 48) : 64;
+  const resY = csBot - resH - (narrow ? 10 : 16);
+  const resFluidY = resY + resH * 0.42;
+  const suctionX = resX + resW * 0.18;
+
+  const pumpR = narrow ? (isEx3 ? 12 : 14) : (isEx3 ? 21 : 23);
+  const motorR = pumpR;
+  const gaugeR = narrow ? (isEx3 ? 8.5 : 10) : (isEx3 ? 13.5 : 15);
+  const valveHW = narrow ? (isEx3 ? 8.5 : 10.5) : (isEx3 ? 14 : 17);
+  const valveHH = narrow ? (isEx3 ? 7 : 8.5) : (isEx3 ? 11 : 13);
+
+  const pumpCX = csX + csW * (isEx3 ? 0.205 : 0.17);
+  const motorCX = csX + csW * (isEx3 ? 0.405 : 0.35);
+  const valveX = csX + csW * (isEx3 ? 0.585 : 0.51);
+  const gauge1X = csX + csW * 0.105;
+  const gauge2X = csX + csW * 0.305;
+  const gauge3X = csX + csW * (isEx3 ? 0.50 : 0.625);
+  const gauge4X = csX + csW * 0.665;
+  const gaugeCY = pipeY - (narrow ? 24 : 38);
+
+  const cylX = csX + csW * (isEx3 ? 0.72 : 0.695);
+  const cylRight = csRight - (narrow ? 18 : 38);
+  const cylW = Math.max(48, cylRight - cylX);
+  const cylH = narrow ? (veryShort ? 32 : 38) : 58;
+  const cylY = pipeY - cylH / 2;
+  const pHeadW = narrow ? 9 : 16;
+  const pistonX = cylX + 3 + s.pumpPistonPos * Math.max(8, cylW - pHeadW - 8);
+  const jointX = csRight - (narrow ? 8 : 16);
+  const clevisR = narrow ? 4 : 6;
+  const rodH = narrow ? 4.5 : 7;
+  const shaftTopY = csY - (narrow ? 14 : 21);
+
+  const returnInX = resX + resW * 0.78;
+  const returnElbowY = isEx3
+    ? Math.max(resY - 12, pipeY + pumpR + (narrow ? 28 : 44))
+    : (pipeY + valveHH + resY) * 0.52;
+  const hasReturnFlow = isEx3 ? pm.dpValve > 0.05 : pm.lossFrac > 0.005;
+
+  // Hitbox komponen.
+  markPart(s, 'reservoir', { x: resX, y: resY, w: resW, h: resH });
+  markPart(s, 'shaft', { x: pumpCX - 7, y: shaftTopY, w: 14, h: Math.max(8, (pipeY - pumpR) - shaftTopY) });
+  markPart(s, 'pump', { x: pumpCX - pumpR - 2, y: pipeY - pumpR - 2, w: pumpR * 2 + 4, h: pumpR * 2 + 4 });
+  markPart(s, 'motorShaft', { x: motorCX - 7, y: shaftTopY, w: 14, h: Math.max(8, (pipeY - motorR) - shaftTopY) });
+  markPart(s, 'motor', { x: motorCX - motorR - 2, y: pipeY - motorR - 2, w: motorR * 2 + 4, h: motorR * 2 + 4 });
+  markPart(s, isEx3 ? 'valveThrottle' : 'valve', { x: valveX - valveHW - 2, y: pipeY - valveHH - 12, w: valveHW * 2 + 4, h: valveHH * 2 + 16 });
+  markPart(s, 'returnLine', { x: returnInX - 6, y: returnElbowY - 8, w: Math.max(12, valveX - returnInX + 12), h: Math.max(14, resFluidY - returnElbowY + 10) });
+  markPart(s, 'cylinder', { x: cylX, y: cylY, w: cylW, h: cylH });
+  markPart(s, 'pistonHead', { x: pistonX, y: cylY + 2, w: pHeadW, h: cylH - 4 }, { x: pistonX, y: cylY + 2, w: pHeadW, h: cylH - 4 }, 'fg');
+  markPart(s, 'rod', { x: pistonX + pHeadW, y: pipeY - clevisR - 2, w: Math.max(10, (jointX + clevisR) - (pistonX + pHeadW)), h: clevisR * 2 + 4 }, { x: pistonX + pHeadW, y: pipeY - rodH / 2, w: Math.max(10, jointX - (pistonX + pHeadW)), h: rodH }, 'fg');
+  markPart(s, isEx3 ? 'p5Chamber' : 'p4Chamber', { x: pistonX + pHeadW, y: cylY + 2, w: Math.max(6, cylRight - (pistonX + pHeadW) - 2), h: cylH - 4 }, { x: pistonX + pHeadW, y: cylY + 2, w: Math.max(6, cylRight - (pistonX + pHeadW) - 2), h: cylH - 4 }, 'fg');
+
+  if (s.focus === 'cv' || s.hoverTarget === 'cv') {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.fillRect(csX, csY, csW, csH);
+  }
+
+  // Pipa utama & saluran balik.
+  const fluidStroke = pm.omegaRpm > 0.5 ? fl.top : 'rgba(161, 161, 166, 0.5)';
+  ctx.save();
+  ctx.strokeStyle = fluidStroke;
+  ctx.lineWidth = pipeThick;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(suctionX, resFluidY + 12);
+  ctx.lineTo(suctionX, pipeY);
+  ctx.lineTo(pumpCX - pumpR, pipeY);
+  ctx.moveTo(pumpCX + pumpR, pipeY);
+  ctx.lineTo(motorCX - motorR, pipeY);
+  ctx.moveTo(motorCX + motorR, pipeY);
+  ctx.lineTo(valveX - valveHW, pipeY);
+  ctx.moveTo(valveX + valveHW, pipeY);
+  ctx.lineTo(cylX, pipeY);
+  ctx.stroke();
+
+  ctx.strokeStyle = hasReturnFlow ? 'rgba(229, 72, 77, 0.85)' : 'rgba(237, 237, 237, 0.34)';
+  ctx.lineWidth = narrow ? 1.8 : 2.3;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(valveX, pipeY + valveHH);
+  ctx.lineTo(valveX, returnElbowY);
+  ctx.lineTo(returnInX, returnElbowY);
+  ctx.lineTo(returnInX, resFluidY + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Reservoir.
+  ctx.save();
+  ctx.fillStyle = '#151518';
+  ctx.fillRect(resX, resY, resW, resH);
+  ctx.fillStyle = fl.tint;
+  ctx.beginPath();
+  ctx.moveTo(resX + 2, resY + resH - 2);
+  ctx.lineTo(resX + 2, resFluidY);
+  const waves = narrow ? 4 : 6;
+  for (let i = 0; i <= waves; i++) {
+    ctx.lineTo(resX + 2 + ((resW - 4) * i) / waves, resFluidY + (i % 2 === 0 ? -2 : 2));
+  }
+  ctx.lineTo(resX + resW - 2, resY + resH - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = fl.top;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(resX + 2, resFluidY);
+  for (let i = 0; i <= waves; i++) {
+    ctx.lineTo(resX + 2 + ((resW - 4) * i) / waves, resFluidY + (i % 2 === 0 ? -2 : 2));
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.5)';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(resX, resY);
+  ctx.lineTo(resX, resY + resH);
+  ctx.lineTo(resX + resW, resY + resH);
+  ctx.lineTo(resX + resW, resY);
+  ctx.stroke();
+  if (s.showLabels) {
+    ctx.font = `400 ${narrow ? 8.5 : 10.5}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = '#ededed';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(narrow ? 'Res.' : 'Reservoir', resX + resW / 2, resFluidY + (resY + resH - resFluidY) * 0.55);
+  }
+  ctx.restore();
+
+  // Partikel aliran pada jalur utama dan jalur balik.
+  if (s.showParticles && pm.omegaRpm > 0.5) {
+    const seg1 = resFluidY + 12 - pipeY;
+    const seg2 = Math.max(0, cylX - suctionX);
+    const total = Math.max(1, seg1 + seg2);
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (i < 48) {
+        const d = p.t * total;
+        let px; let py;
+        if (d < seg1) { px = suctionX; py = (resFluidY + 12) - d; }
+        else { px = suctionX + (d - seg1); py = pipeY; }
+        if ((Math.abs(px - pumpCX) < pumpR - 2) || (Math.abs(px - motorCX) < motorR - 2) || (Math.abs(px - valveX) < valveHW - 2)) continue;
+        ctx.fillStyle = '#4cc38a';
+        ctx.beginPath();
+        ctx.arc(px, py + p.lane * 2, narrow ? 1.25 : 1.75, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hasReturnFlow) {
+        const l1 = returnElbowY - (pipeY + valveHH);
+        const l2 = Math.max(0, valveX - returnInX);
+        const l3 = Math.max(0, resFluidY - returnElbowY);
+        const lTot = Math.max(1, l1 + l2 + l3);
+        const d = p.t * lTot;
+        let px; let py;
+        if (d < l1) { px = valveX; py = (pipeY + valveHH) + d; }
+        else if (d < l1 + l2) { px = valveX - (d - l1); py = returnElbowY; }
+        else { px = returnInX; py = returnElbowY + (d - l1 - l2); }
+        ctx.fillStyle = '#e5484d';
+        ctx.beginPath();
+        ctx.arc(px, py, narrow ? 1.4 : 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Helper menggambar mesin rotasi (pompa atau motor) beserta poros & panah daya.
+  const drawRotorUnit = (ux, r, angle, strokeColor, isInward, label) => {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+    ctx.lineWidth = narrow ? 2.5 : 3.5;
+    ctx.beginPath();
+    ctx.moveTo(ux, pipeY - r);
+    ctx.lineTo(ux, shaftTopY);
+    ctx.stroke();
+
+    const arcY = (csY + shaftTopY) * 0.5 + 2;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(ux, arcY, narrow ? 8 : 12, narrow ? 3 : 4, 0, Math.PI * 0.15, Math.PI * 1.15);
+    ctx.stroke();
+    if (isInward) drawArrow(ctx, ux, shaftTopY - (narrow ? 6 : 8), ux, csY - 3, strokeColor, 1.9);
+    else drawArrow(ctx, ux, csY - 3, ux, shaftTopY - (narrow ? 7 : 9), strokeColor, 1.9);
+
+    ctx.fillStyle = '#1f1f24';
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.arc(ux, pipeY, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = strokeColor;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 4; k++) {
+      const ang = angle + (k * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(ux, pipeY);
+      ctx.lineTo(ux + Math.cos(ang) * (r - 4), pipeY + Math.sin(ang) * (r - 4));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(ux, pipeY, narrow ? 2.5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (s.showLabels && !narrow) {
+      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#ededed';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(label, ux, pipeY + r + (isEx3 && label === 'Pompa' ? 23 : 5));
+    }
+    ctx.restore();
+  };
+
+  drawRotorUnit(pumpCX, pumpR, s.pumpShaftAngle, '#4cc38a', true, 'Pompa');
+  drawRotorUnit(motorCX, motorR, s.pumpMotorAngle, '#d99b26', false, 'Motor');
+
+  // Kotak CS lokal mengelilingi pompa pada Contoh III.
+  if (isEx3) {
+    const pad = narrow ? 5 : 9;
+    const bx = pumpCX - pumpR - pad;
+    const by = pipeY - pumpR - pad;
+    const bw = (pumpR + pad) * 2;
+    const bh = (pumpR + pad) * 2;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(217, 155, 38, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.setLineDash([]);
+    if (s.showLabels && !narrow) {
+      ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#d99b26';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('CS pompa', pumpCX, by + bh + 2);
+    }
+    ctx.restore();
+    markPart(s, 'pumpCsBox', { x: bx, y: by, w: bw, h: bh });
+  }
+
+  // Katup bowtie.
+  ctx.save();
+  ctx.fillStyle = '#25252b';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(valveX - valveHW, pipeY - valveHH);
+  ctx.lineTo(valveX + valveHW, pipeY + valveHH);
+  ctx.lineTo(valveX + valveHW, pipeY - valveHH);
+  ctx.lineTo(valveX - valveHW, pipeY + valveHH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const stemY = pipeY - valveHH - (narrow ? 7 : 12);
+  ctx.beginPath();
+  ctx.moveTo(valveX, pipeY - 2);
+  ctx.lineTo(valveX, stemY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(valveX, stemY, narrow ? 7 : 12, narrow ? 2.2 : 3.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (s.showLabels && !narrow) {
+    ctx.font = '400 9.5px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#a1a1a6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Katup', valveX, stemY - 4);
+  }
+  ctx.restore();
+
+  // Helper menggambar dial gauge tekanan.
+  const drawGauge = (gx, val, maxVal, sub, inspectId, labelOffsetY = 0) => {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+    ctx.lineWidth = narrow ? 1.8 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, pipeY);
+    ctx.lineTo(gx, gaugeCY + gaugeR);
+    ctx.stroke();
+    ctx.fillStyle = '#141417';
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(gx, gaugeCY, gaugeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const frac = Math.max(0, Math.min(1, val / maxVal));
+    const nAng = Math.PI * 0.78 + frac * Math.PI * 1.44;
+    ctx.strokeStyle = '#d99b26';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(gx, gaugeCY);
+    ctx.lineTo(gx + Math.cos(nAng) * (gaugeR - 2.8), gaugeCY + Math.sin(nAng) * (gaugeR - 2.8));
+    ctx.stroke();
+    ctx.fillStyle = '#ededed';
+    ctx.beginPath();
+    ctx.arc(gx, gaugeCY, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    markPart(s, inspectId, { x: gx - gaugeR - 3, y: gaugeCY - gaugeR - 3, w: (gaugeR + 3) * 2, h: (pipeY - gaugeCY) + gaugeR + 6 });
+    if (s.showLabels) {
+      if (isEx3 && narrow) {
+        const yLab = pipeY + pumpR + 14 + labelOffsetY;
+        ctx.save();
+        ctx.font = '500 8.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#ededed';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`p${sub}=${Math.round(val)}`, gx, yLab);
+        ctx.restore();
+      } else {
+        mathTagWithInspect(
+          ctx, s, inspectId,
+          gx, pipeY + (isEx3 ? 25 + labelOffsetY : 24),
+          'p', sub, false,
+          narrow ? `=${Math.round(val)}` : ` = ${Math.round(val)}`,
+          '#ededed', 'center',
+        );
+      }
+    }
+  };
+
+  if (isEx3) {
+    drawGauge(gauge1X, pm.p1, 100, '1', 'gaugeP1', 0);
+    drawGauge(gauge2X, pm.p2, 200, '2', 'gaugeP2', narrow ? 14 : 24);
+    drawGauge(gauge3X, pm.p3, 150, '3', 'gaugeP3', 0);
+    drawGauge(gauge4X, pm.p4, 150, '4', 'gaugeP4', narrow ? 14 : 24);
+  } else {
+    drawGauge(gauge3X, pm.p3, 150, '3', 'gaugeP3', 0);
+  }
+
+  // Silinder hidrolik + piston berarsir + clevis.
+  ctx.save();
+  ctx.fillStyle = '#151518';
+  ctx.fillRect(cylX, cylY, cylW, cylH);
+  ctx.fillStyle = pm.p3 > pm.p4 || (isEx3 && pm.p4 > pm.p5) ? fl.tint : 'rgba(82, 82, 91, 0.25)';
+  ctx.fillRect(cylX + 2, cylY + 2, Math.max(0, pistonX - cylX - 2), cylH - 4);
+  ctx.fillStyle = 'rgba(237, 237, 237, 0.04)';
+  ctx.fillRect(pistonX + pHeadW, cylY + 2, Math.max(0, cylRight - (pistonX + pHeadW) - 2), cylH - 4);
+
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.55)';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(cylX, cylY); ctx.lineTo(cylRight, cylY);
+  ctx.moveTo(cylX, cylY + cylH); ctx.lineTo(cylRight, cylY + cylH);
+  ctx.moveTo(cylX, cylY); ctx.lineTo(cylX, pipeY - pipeThick * 0.7);
+  ctx.moveTo(cylX, pipeY + pipeThick * 0.7); ctx.lineTo(cylX, cylY + cylH);
+  ctx.moveTo(cylRight, cylY); ctx.lineTo(cylRight, pipeY - rodH / 2 - 2);
+  ctx.moveTo(cylRight, pipeY + rodH / 2 + 2); ctx.lineTo(cylRight, cylY + cylH);
+  ctx.stroke();
+
+  const drawHatch = (rx, ry, rw, rh) => {
+    ctx.save();
+    ctx.fillStyle = '#2a2a30';
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.beginPath();
+    ctx.rect(rx, ry, rw, rh);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.34)';
+    ctx.lineWidth = 1;
+    for (let dx = -rh; dx < rw + rh; dx += 5) {
+      ctx.beginPath(); ctx.moveTo(rx + dx, ry + rh); ctx.lineTo(rx + dx + rh, ry); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(rx, ry, rw, rh);
+  };
+  drawHatch(pistonX + pHeadW, pipeY - rodH / 2, Math.max(0, jointX - (pistonX + pHeadW)), rodH);
+  drawHatch(pistonX, cylY + 3, pHeadW, cylH - 6);
+
+  ctx.fillStyle = '#18181b';
+  ctx.strokeStyle = '#ededed';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(jointX, pipeY, clevisR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ededed';
+  ctx.beginPath(); ctx.arc(jointX, pipeY, clevisR * 0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Kotak CS luar sistem.
+  const csLabels = drawCSBox(
+    ctx, s, csX, csY, csW, csH,
+    narrow ? 'CS · Batas sistem' : 'CS · Batas sistem (Control Surface)',
+    false,
+    { csBelow: true, csBelowY: csBot + (narrow ? 14 : 18), csAlign: 'left', labelPill: true },
+  );
+  markLabel(s, 'csLabel', csLabels.csLabel);
+
+  // Oval penanda 3 titik daya melintasi batas sistem.
+  const drawCross = (mx, my, color, id) => {
+    const rx = narrow ? 6 : 9.5;
+    const ry = narrow ? 4 : 5.5;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    markLabel(s, id, { x: mx - rx - 3, y: my - ry - 3, w: (rx + 3) * 2, h: (ry + 3) * 2 }, 3, 3);
+  };
+  drawCross(pumpCX, csY, '#4cc38a', 'powerInMarker');
+  drawCross(motorCX, csY, '#d99b26', 'motorOutMarker');
+  drawCross(csRight, pipeY, '#38bdf8', 'powerOutMarker');
+
+  // Panah gaya piston F_cyl melintasi batas kanan.
+  if (Math.abs(pm.fCyl) > 1e-3) {
+    const dir = pm.fCyl >= 0 ? 1 : -1;
+    const arrowLen = veryNarrow ? 38 : narrow ? 48 : 74;
+    const sx = dir > 0 ? jointX + clevisR + 1 : csRight + arrowLen - 6;
+    const ex = dir > 0 ? Math.min(viewW - 8, sx + arrowLen) : jointX + clevisR + 2;
+    drawArrow(ctx, sx, pipeY, ex, pipeY, dir > 0 ? '#38bdf8' : '#e5484d', narrow ? 2.2 : 3.0);
+  }
+
+  // Label & tag besaran.
+  if (s.showLabels) {
+    // Atas poros pompa & motor.
+    if (narrow) {
+      mathTagWithInspect(ctx, s, 'torqueTag', 8, veryShort ? 16 : 19, 'D', 'p', false, `=${pm.dpDisp.toFixed(1).replace('.', ',')}`, '#4cc38a', 'left');
+      mathTagWithInspect(ctx, s, 'torqueTag', 8, veryShort ? 39 : 43, 'T', 'p', false, `=${(isEx3 ? pm.tPump : pm.torque).toFixed(2).replace('.', ',')}`, '#4cc38a', 'left');
+      mathTagWithInspect(ctx, s, 'motorTag', viewW - 8, veryShort ? 16 : 19, 'D', 'm', false, `=${pm.dmDisp.toFixed(1).replace('.', ',')}`, '#d99b26', 'right');
+      const tmVal = pm.tMotor;
+      mathTagWithInspect(ctx, s, 'motorTag', viewW - 8, veryShort ? 39 : 43, 'T', 'm', false, tmVal !== null ? `=${tmVal.toFixed(2).replace('.', ',')}` : '=—', '#d99b26', 'right');
+    } else {
+      mathTagWithInspect(ctx, s, 'torqueTag', pumpCX, 18, 'D', 'p', false, ` = ${pm.dpDisp.toFixed(2).replace('.', ',')} in³/rev`, '#4cc38a', 'center');
+      mathTagWithInspect(ctx, s, 'torqueTag', pumpCX, 42, 'T', 'p', false, ` = ${(isEx3 ? pm.tPump : pm.torque).toFixed(2).replace('.', ',')} in·lbf`, '#4cc38a', 'center');
+      mathTagWithInspect(ctx, s, 'omegaTag', pumpCX, 66, 'ω', 'p', false, pm.isExactMitOmegaP ? ' = 1000/(2π) rpm' : ` = ${fmt1(pm.omegaRpm)} rpm`, '#4cc38a', 'center');
+
+      mathTagWithInspect(ctx, s, 'motorTag', motorCX, 18, 'D', 'm', false, ` = ${pm.dmDisp.toFixed(2).replace('.', ',')} in³/rev`, '#d99b26', 'center');
+      mathTagWithInspect(ctx, s, 'motorTag', motorCX, 42, 'T', 'm', false, pm.tMotor !== null ? ` = ${pm.tMotor.toFixed(2).replace('.', ',')} in·lbf` : ' = —', '#d99b26', 'center');
+      mathTagWithInspect(ctx, s, 'motorTag', motorCX, 66, 'ω', 'm', false, pm.isExactMitOmegaM ? ' = 500/(2π) rpm' : ` = ${fmt1(pm.omegaMRpm)} rpm`, '#d99b26', 'center');
+    }
+
+    // Label tekanan ruang kanan silinder (p4 di ex2, p5 di ex3).
+    const rightPVal = isEx3 ? pm.p5 : pm.p4;
+    const rightPSub = isEx3 ? '5' : '4';
+    const pAnchorX = Math.min(cylRight - 6, Math.max(pistonX + pHeadW + 6, cylX + cylW * 0.68));
+    const pTagY = cylY - (narrow ? 20 : 24);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(237, 237, 237, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pAnchorX, pTagY + 9);
+    ctx.lineTo(pAnchorX, cylY + cylH * 0.3);
+    ctx.stroke();
+    ctx.restore();
+    mathTagWithInspect(
+      ctx, s, isEx3 ? 'p5Chamber' : 'p4Chamber',
+      narrow ? Math.min(csRight - 14, pAnchorX - 4) : pAnchorX, pTagY,
+      'p', rightPSub, false,
+      narrow ? `=${fmt1(rightPVal)}` : ` = ${fmt1(rightPVal)} psi`,
+      '#a1a1a6', 'center',
+    );
+
+    // Luas silinder A_cyl.
+    mathTagWithInspect(
+      ctx, s, 'cylinder',
+      cylX + cylW * 0.5,
+      cylY + cylH + (narrow ? 26 : 24),
+      'A', narrow ? '' : 'cyl', false,
+      narrow ? `=${fmt1(pm.area)}` : ` = ${fmt1(pm.area)} in²`,
+      '#38bdf8', 'center',
+    );
+
+    // Power out kanan + F_cyl + v_cyl.
+    tagWithInspect(ctx, s, 'powerOutTag', narrow ? Math.min(viewW - 22, csRight + 32) : csRight + 78, pipeY - (narrow ? 38 : 44), narrow ? 'P_out' : 'Power out', '#38bdf8', 'center');
+    mathTagWithInspect(
+      ctx, s, 'fCylTag',
+      narrow ? viewW - 6 : csRight + 14,
+      pipeY + (narrow ? 26 : 30),
+      'F', 'cyl', false,
+      narrow ? `=${fmt1(pm.fCyl)}` : ` = ${fmt1(pm.fCyl)} lbf`,
+      pm.fCyl < 0 ? '#e5484d' : '#38bdf8',
+      narrow ? 'right' : 'left',
+    );
+    if (!narrow) {
+      mathTagWithInspect(ctx, s, 'rod', csRight + 14, pipeY + 58, 'v', 'cyl', false, ` = ${fmt4(pm.vCyl)} in/s`, '#a1a1a6', 'left');
+    }
+  }
+}
+
 // Dipakai oleh loop simulasi: pilih adegan sesuai mode aktif.
 export function drawScene(ctx, s, parts, viewW, viewH) {
   resetInspect(s);
@@ -1649,6 +2696,10 @@ export function drawScene(ctx, s, parts, viewW, viewH) {
   else if (s.mode === 'jet') {
     if (s.jetSubMode === 'elbow') drawElbowScene(ctx, s, parts, viewW, viewH);
     else drawJetScene(ctx, s, parts, viewW, viewH);
+  }
+  else if (s.mode === 'pump') {
+    if (s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3') drawPumpMotorScene(ctx, s, parts, viewW, viewH);
+    else drawPumpScene(ctx, s, parts, viewW, viewH);
   }
   else drawRocketScene(ctx, s, parts, viewW, viewH);
   drawHoverHighlight(ctx, s);

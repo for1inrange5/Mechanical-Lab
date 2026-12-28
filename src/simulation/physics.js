@@ -1,6 +1,6 @@
 // Langkah fisika per frame: neraca massa, gerak piston, partikel aliran, dan sampel grafik.
 import { fmt1 } from '../lib/format.js';
-import { computeElbowMomentum, computeHydraulicBalance } from './derive.js';
+import { computeElbowMomentum, computeHydraulicBalance, computePumpGaugesPower, computePumpMotorPower, computePumpPower } from './derive.js';
 import { HYDRAULIC_DEFAULTS } from './initial.js';
 
 export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
@@ -50,6 +50,54 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
     }
     s.rocketAlt += 0.5 * (vPrev + s.rocketVel) * dt;
     s.rocketScroll += s.rocketVel * dt * 2.2;
+  } else if (s.mode === 'pump') {
+    if (s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3') {
+      const isEx3 = s.pumpSubMode === 'ex3';
+      const pm = isEx3
+        ? computePumpGaugesPower({
+          pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpOmegaRpm: s.pumpOmegaRpm,
+          pumpP1: s.pumpP1, pumpP2: s.pumpP2, pumpP3: s.pumpP3,
+          pumpP4: s.pumpP4, pumpP5: s.pumpP5, pumpArea: s.pumpArea,
+        })
+        : computePumpMotorPower({
+          pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpTorque: s.pumpTorque,
+          pumpOmegaRpm: s.pumpOmegaRpm, pumpP3: s.pumpP3, pumpP4: s.pumpP4,
+          pumpArea: s.pumpArea, pumpLossPct: s.pumpLossPct,
+        });
+      if (pm.omegaRpm > 0.5) {
+        const spinP = Math.min(8.5, 0.7 + (pm.omegaRpm / 200) * 2.8);
+        const ratio = pm.dpDisp / Math.max(0.05, pm.dmDisp);
+        s.pumpShaftAngle = (s.pumpShaftAngle + spinP * dt) % (Math.PI * 2);
+        s.pumpMotorAngle = (s.pumpMotorAngle + spinP * ratio * dt) % (Math.PI * 2);
+      }
+      if (pm.vCyl > 1e-4) {
+        const visSpeed = Math.min(0.45, 0.05 + Math.abs(pm.vCyl) * 0.55);
+        s.pumpPistonPos += visSpeed * dt;
+        if (s.pumpPistonPos > 0.82) s.pumpPistonPos = 0.16;
+      }
+    } else {
+      const pm = computePumpPower({
+        pumpTorque: s.pumpTorque,
+        pumpOmegaRpm: s.pumpOmegaRpm,
+        pumpP3: s.pumpP3,
+        pumpP4: s.pumpP4,
+        pumpArea: s.pumpArea,
+        pumpLossPct: s.pumpLossPct,
+      });
+      // Skala visual agar putaran poros dan langkah piston terbaca tenang di layar 60fps
+      // sementara angka fisika yang ditampilkan tetap persis sesuai persamaan.
+      if (pm.omegaRpm > 0.5) {
+        const spinRate = Math.min(8.5, 0.7 + (pm.omegaRpm / 200) * 2.8);
+        s.pumpShaftAngle = (s.pumpShaftAngle + spinRate * dt) % (Math.PI * 2);
+      }
+      if (pm.hasForce && pm.pOut > 0.05 && pm.vCyl !== null) {
+        const dir = pm.vCyl >= 0 ? 1 : -1;
+        const visSpeed = Math.min(0.42, 0.055 + Math.abs(pm.vCyl) * 3.8);
+        s.pumpPistonPos += dir * visSpeed * dt;
+        if (s.pumpPistonPos > 0.82) s.pumpPistonPos = 0.16;
+        else if (s.pumpPistonPos < 0.16) s.pumpPistonPos = 0.82;
+      }
+    }
   }
 
   const hyd = s.mode === 'hydraulic'
@@ -61,6 +109,28 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
       hydBubbleMass: s.hydBubbleMass,
       hydBubbleRate: s.hydBubbleRate,
     })
+    : null;
+  const pumpState = s.mode === 'pump'
+    ? (s.pumpSubMode === 'ex3'
+      ? computePumpGaugesPower({
+        pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpOmegaRpm: s.pumpOmegaRpm,
+        pumpP1: s.pumpP1, pumpP2: s.pumpP2, pumpP3: s.pumpP3,
+        pumpP4: s.pumpP4, pumpP5: s.pumpP5, pumpArea: s.pumpArea,
+      })
+      : s.pumpSubMode === 'ex2'
+        ? computePumpMotorPower({
+          pumpDp: s.pumpDp, pumpDm: s.pumpDm, pumpTorque: s.pumpTorque,
+          pumpOmegaRpm: s.pumpOmegaRpm, pumpP3: s.pumpP3, pumpP4: s.pumpP4,
+          pumpArea: s.pumpArea, pumpLossPct: s.pumpLossPct,
+        })
+        : computePumpPower({
+          pumpTorque: s.pumpTorque,
+          pumpOmegaRpm: s.pumpOmegaRpm,
+          pumpP3: s.pumpP3,
+          pumpP4: s.pumpP4,
+          pumpArea: s.pumpArea,
+          pumpLossPct: s.pumpLossPct,
+        }))
     : null;
   const outEff = s.mode === 'hydraulic' ? hyd.wheelsTotal : s.mode === 'jet' ? s.mIn : (s.empty ? 0 : s.mOut);
   const sIn = s.mode === 'jet' ? (0.35 + (s.vJet / 20) * 1.45) : (0.25 + (s.mIn / 15) * 1.4);
@@ -75,6 +145,22 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
         p.t += dt * sRocket;
         if (p.t > 1) p.t -= 1;
       }
+    } else if (s.mode === 'pump') {
+      const isEx2Or3 = s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3';
+      const hasValveLoss = s.pumpSubMode === 'ex3' ? pumpState.dpValve > 0.05 : pumpState.lossFrac > 0.005;
+      if (i < 48) {
+        const flowSp = isEx2Or3
+          ? (pumpState.omegaRpm > 0.5 ? Math.min(1.4, 0.24 + (pumpState.qIn3S / 3.0) * 0.55) : 0)
+          : ((pumpState.omegaRpm > 0.5 && pumpState.pIn > 0.05)
+            ? Math.min(1.4, 0.24 + (pumpState.pOut / 240) * 0.65)
+            : 0);
+        p.t += dt * flowSp;
+      } else if (hasValveLoss && pumpState.omegaRpm > 0.5) {
+        const lossPower = s.pumpSubMode === 'ex3' ? pumpState.pValve : pumpState.pLoss;
+        const lossSp = Math.min(1.4, 0.22 + (Math.max(0, lossPower) / 120) * 0.65);
+        p.t += dt * lossSp;
+      }
+      if (p.t > 1) p.t -= 1;
     } else if (s.mode === 'jet') {
       if (s.jetSubMode === 'elbow') {
         const vLocal = p.t < 0.5 ? s.elbowVIn : s.elbowVOut;
@@ -122,6 +208,16 @@ export function stepPhysics(s, dt, parts, history, chart, onPistonVelChange) {
       h.a.shift(); h.a.push(Number(rThrust.toFixed(2)));
       h.b.shift(); h.b.push(Number(s.rocketVel.toFixed(2)));
       h.c.shift(); h.c.push(Number(s.rocketMass.toFixed(2)));
+    } else if (s.mode === 'pump') {
+      if (s.pumpSubMode === 'ex2' || s.pumpSubMode === 'ex3') {
+        h.a.shift(); h.a.push(Number(pumpState.pIn.toFixed(2)));
+        h.b.shift(); h.b.push(Number(pumpState.pMotor.toFixed(2)));
+        h.c.shift(); h.c.push(Number(pumpState.pCyl.toFixed(2)));
+      } else {
+        h.a.shift(); h.a.push(Number(pumpState.pIn.toFixed(2)));
+        h.b.shift(); h.b.push(Number(pumpState.pOut.toFixed(2)));
+        h.c.shift(); h.c.push(Number(pumpState.pLoss.toFixed(2)));
+      }
     } else if (isJet && s.jetSubMode === 'elbow') {
       const el = computeElbowMomentum({
         mIn: s.mIn, elbowVIn: s.elbowVIn, elbowVOut: s.elbowVOut, elbowAngle: s.elbowAngle,

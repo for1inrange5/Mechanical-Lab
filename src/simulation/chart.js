@@ -47,10 +47,11 @@ export function createHistoryChart(canvas, history) {
 }
 
 // Ganti label dataset, warna, dan rentang sumbu Y sesuai skenario aktif.
-export function applyChartMode(chart, mode, jetSubMode = 'plate') {
+export function applyChartMode(chart, mode, jetSubMode = 'plate', pumpSubMode = 'ex1') {
   const ds = chart.data.datasets;
   const y = chart.options.scales.y;
   const y1 = chart.options.scales.y1;
+  ds[0].borderDash = mode === 'pump' ? [6, 4] : [];
 
   if (mode === 'rocket') {
     ds[0].label = 'F_thrust (N)';
@@ -106,6 +107,42 @@ export function applyChartMode(chart, mode, jetSubMode = 'plate') {
     y.suggestedMin = -80;
     y.suggestedMax = 160;
     y.title.display = false;
+    y1.display = false;
+    y1.title.display = false;
+  } else if (mode === 'pump' && (pumpSubMode === 'ex2' || pumpSubMode === 'ex3')) {
+    ds[0].label = 'P_in pompa (in·lbf/s)';
+    ds[0].borderColor = '#4cc38a';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'P_motor (in·lbf/s)';
+    ds[1].borderColor = '#d99b26';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'P_cyl (in·lbf/s)';
+    ds[2].borderColor = '#38bdf8';
+    ds[2].backgroundColor = 'rgba(56, 189, 248, 0.10)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y';
+    y.suggestedMin = 0;
+    y.suggestedMax = 160;
+    y.title.display = true;
+    y.title.text = 'Daya (in·lbf/s)';
+    y1.display = false;
+    y1.title.display = false;
+  } else if (mode === 'pump') {
+    ds[0].label = 'P_in (in·lbf/s)';
+    ds[0].borderColor = '#4cc38a';
+    ds[0].yAxisID = 'y';
+    ds[1].label = 'P_out (in·lbf/s)';
+    ds[1].borderColor = '#38bdf8';
+    ds[1].yAxisID = 'y';
+    ds[2].label = 'P_loss (in·lbf/s)';
+    ds[2].borderColor = '#e5484d';
+    ds[2].backgroundColor = 'rgba(229, 72, 77, 0.10)';
+    ds[2].fill = true;
+    ds[2].yAxisID = 'y';
+    y.suggestedMin = 0;
+    y.suggestedMax = 240;
+    y.title.display = true;
+    y.title.text = 'Daya (in·lbf/s)';
     y1.display = false;
     y1.title.display = false;
   } else if (mode === 'hydraulic') {

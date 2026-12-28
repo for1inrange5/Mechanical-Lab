@@ -1,9 +1,181 @@
 // Nilai turunan untuk ditampilkan di UI (KPI, judul halaman, status rezim).
 import { CONCEPTS } from '../data/concepts.js';
 import { FLUIDS } from '../data/fluids.js';
-import { HYDRAULIC_DEFAULTS, JET_ELBOW_DEFAULTS, ROCKET_DEFAULTS } from './initial.js';
+import { HYDRAULIC_DEFAULTS, JET_ELBOW_DEFAULTS, PUMP_DEFAULTS, PUMP_EX2_DEFAULTS, PUMP_EX3_DEFAULTS, PUMP_MIT_OMEGA_RPM, ROCKET_DEFAULTS } from './initial.js';
 
 export const GRAVITY = 9.81;
+
+export const PUMP_CONVERSIONS = {
+  inLbfPerSecToWatt: 0.112984829,
+  lbfToNewton: 4.448221615,
+  inPerSecToMmPerSec: 25.4,
+};
+
+/**
+ * Neraca daya murni untuk Contoh I MIT PSDAM Lab (Pompa & silinder hidrolik).
+ * Satuan utama mengikuti slide MIT: T_p (in·lbf), ω_p (rpm → rad/s), p_3/p_4 (psi),
+ * A_cyl (in²), F_cyl (lbf), P (in·lbf/s), v_cyl (in/s).
+ * Invarian: P_out + P_loss === P_in (dE_stored/dt = 0).
+ */
+export function computePumpPower({
+  pumpTorque = PUMP_DEFAULTS.torque,
+  pumpOmegaRpm = PUMP_DEFAULTS.omegaRpm,
+  pumpP3 = PUMP_DEFAULTS.p3,
+  pumpP4 = PUMP_DEFAULTS.p4,
+  pumpArea = PUMP_DEFAULTS.area,
+  pumpLossPct = PUMP_DEFAULTS.lossPct,
+  pumpSubMode = 'ex1',
+  pumpDp = PUMP_EX2_DEFAULTS.dp,
+  pumpDm = PUMP_EX2_DEFAULTS.dm,
+  pumpP1 = PUMP_EX3_DEFAULTS.p1,
+  pumpP2 = PUMP_EX3_DEFAULTS.p2,
+  pumpP5 = PUMP_EX3_DEFAULTS.p5,
+}) {
+  const torque = Math.max(0, Number.isFinite(pumpTorque) ? pumpTorque : PUMP_DEFAULTS.torque);
+  const omegaRpm = Math.max(0, Number.isFinite(pumpOmegaRpm) ? pumpOmegaRpm : PUMP_DEFAULTS.omegaRpm);
+  const p3 = Number.isFinite(pumpP3) ? pumpP3 : PUMP_DEFAULTS.p3;
+  const p4 = Number.isFinite(pumpP4) ? pumpP4 : PUMP_DEFAULTS.p4;
+  const area = Math.max(0.5, Number.isFinite(pumpArea) ? pumpArea : PUMP_DEFAULTS.area);
+  const lossPct = Math.max(0, Math.min(95, Number.isFinite(pumpLossPct) ? pumpLossPct : PUMP_DEFAULTS.lossPct));
+
+  const omegaRad = omegaRpm * ((2 * Math.PI) / 60);
+  const pIn = torque * omegaRad;
+  const lossFrac = lossPct / 100;
+  const pLoss = pIn * lossFrac;
+  const pOut = pIn - pLoss;
+  const dp = p3 - p4;
+  const fCyl = area * dp;
+  const hasForce = Math.abs(fCyl) > 1e-6;
+  const vCyl = hasForce ? pOut / fCyl : null;
+  const isExactMitOmega = Math.abs(omegaRpm - PUMP_MIT_OMEGA_RPM) < 0.01;
+  return {
+    torque, omegaRpm, omegaRad, isExactMitOmega,
+    p3, p4, area, lossPct, lossFrac,
+    pIn, pInWatt: pIn * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    pLoss, pLossWatt: pLoss * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    pOut, pOutWatt: pOut * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    dp, fCyl, fCylKN: (fCyl * PUMP_CONVERSIONS.lbfToNewton) / 1000,
+    hasForce, vCyl, vCylMmS: vCyl !== null ? vCyl * PUMP_CONVERSIONS.inPerSecToMmPerSec : null,
+  };
+}
+
+/**
+ * Contoh II MIT PSDAM Lab (2002): Pompa, motor, & silinder (neraca daya global + kontinuitas debit).
+ * Invarian: P_motor + P_cyl + P_loss === P_in.
+ */
+export function computePumpMotorPower({
+  pumpDp = PUMP_EX2_DEFAULTS.dp,
+  pumpDm = PUMP_EX2_DEFAULTS.dm,
+  pumpTorque = PUMP_EX2_DEFAULTS.torque,
+  pumpOmegaRpm = PUMP_EX2_DEFAULTS.omegaRpm,
+  pumpP3 = PUMP_EX2_DEFAULTS.p3,
+  pumpP4 = PUMP_EX2_DEFAULTS.p4,
+  pumpArea = PUMP_EX2_DEFAULTS.area,
+  pumpLossPct = PUMP_EX2_DEFAULTS.lossPct,
+}) {
+  const dpDisp = Math.max(0.05, Number.isFinite(pumpDp) ? pumpDp : PUMP_EX2_DEFAULTS.dp);
+  const dmDisp = Math.max(0.05, Number.isFinite(pumpDm) ? pumpDm : PUMP_EX2_DEFAULTS.dm);
+  const torque = Math.max(0, Number.isFinite(pumpTorque) ? pumpTorque : PUMP_EX2_DEFAULTS.torque);
+  const omegaRpm = Math.max(0, Number.isFinite(pumpOmegaRpm) ? pumpOmegaRpm : PUMP_EX2_DEFAULTS.omegaRpm);
+  const p3 = Number.isFinite(pumpP3) ? pumpP3 : PUMP_EX2_DEFAULTS.p3;
+  const p4 = Number.isFinite(pumpP4) ? pumpP4 : PUMP_EX2_DEFAULTS.p4;
+  const area = Math.max(0.5, Number.isFinite(pumpArea) ? pumpArea : PUMP_EX2_DEFAULTS.area);
+  const lossPct = Math.max(0, Math.min(95, Number.isFinite(pumpLossPct) ? pumpLossPct : PUMP_EX2_DEFAULTS.lossPct));
+
+  const omegaPRad = omegaRpm * ((2 * Math.PI) / 60);
+  const omegaPRevS = omegaRpm / 60;
+  const qIn3Min = omegaRpm * dpDisp;
+  const qIn3S = omegaPRevS * dpDisp;
+  const omegaMRpm = omegaRpm * (dpDisp / dmDisp);
+  const omegaMRad = omegaMRpm * ((2 * Math.PI) / 60);
+  const vCyl = qIn3S / area;
+  const dpCyl = p3 - p4;
+  const fCyl = area * dpCyl;
+  const pCyl = fCyl * vCyl;
+  const pIn = torque * omegaPRad;
+  const lossFrac = lossPct / 100;
+  const pLoss = pIn * lossFrac;
+  const pMotor = pIn - pLoss - pCyl;
+  const hasMotorSpeed = omegaMRad > 1e-6;
+  const tMotor = hasMotorSpeed ? pMotor / omegaMRad : null;
+  const isExactMitOmegaP = Math.abs(omegaRpm - PUMP_MIT_OMEGA_RPM) < 0.01;
+  const isExactMitOmegaM = Math.abs(omegaMRpm - (500 / (2 * Math.PI))) < 0.01;
+
+  return {
+    dpDisp, dmDisp, torque, omegaRpm, omegaPRad, omegaMRpm, omegaMRad,
+    isExactMitOmegaP, isExactMitOmegaM,
+    p3, p4, area, lossPct, lossFrac,
+    qIn3Min, qIn3S, vCyl, vCylMmS: vCyl * PUMP_CONVERSIONS.inPerSecToMmPerSec,
+    dpCyl, fCyl, fCylKN: (fCyl * PUMP_CONVERSIONS.lbfToNewton) / 1000,
+    pIn, pInWatt: pIn * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    pLoss, pCyl, pMotor, pMotorWatt: pMotor * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    tMotor, hasMotorSpeed,
+  };
+}
+
+/**
+ * Contoh III MIT PSDAM Lab (2002): Pompa, motor, katup, & silinder dengan pengukur p₁–p₅.
+ * Invarian: P_motor + P_valve + P_cyl + P_residual === P_in.
+ */
+export function computePumpGaugesPower({
+  pumpDp = PUMP_EX3_DEFAULTS.dp,
+  pumpDm = PUMP_EX3_DEFAULTS.dm,
+  pumpOmegaRpm = PUMP_EX3_DEFAULTS.omegaRpm,
+  pumpP1 = PUMP_EX3_DEFAULTS.p1,
+  pumpP2 = PUMP_EX3_DEFAULTS.p2,
+  pumpP3 = PUMP_EX3_DEFAULTS.p3,
+  pumpP4 = PUMP_EX3_DEFAULTS.p4,
+  pumpP5 = PUMP_EX3_DEFAULTS.p5,
+  pumpArea = PUMP_EX3_DEFAULTS.area,
+}) {
+  const dpDisp = Math.max(0.05, Number.isFinite(pumpDp) ? pumpDp : PUMP_EX3_DEFAULTS.dp);
+  const dmDisp = Math.max(0.05, Number.isFinite(pumpDm) ? pumpDm : PUMP_EX3_DEFAULTS.dm);
+  const omegaRpm = Math.max(0, Number.isFinite(pumpOmegaRpm) ? pumpOmegaRpm : PUMP_EX3_DEFAULTS.omegaRpm);
+  const p1 = Number.isFinite(pumpP1) ? pumpP1 : PUMP_EX3_DEFAULTS.p1;
+  const p2 = Number.isFinite(pumpP2) ? pumpP2 : PUMP_EX3_DEFAULTS.p2;
+  const p3 = Number.isFinite(pumpP3) ? pumpP3 : PUMP_EX3_DEFAULTS.p3;
+  const p4 = Number.isFinite(pumpP4) ? pumpP4 : PUMP_EX3_DEFAULTS.p4;
+  const p5 = Number.isFinite(pumpP5) ? pumpP5 : PUMP_EX3_DEFAULTS.p5;
+  const area = Math.max(0.5, Number.isFinite(pumpArea) ? pumpArea : PUMP_EX3_DEFAULTS.area);
+
+  const omegaPRad = omegaRpm * ((2 * Math.PI) / 60);
+  const omegaPRevS = omegaRpm / 60;
+  const qIn3Min = omegaRpm * dpDisp;
+  const qIn3S = omegaPRevS * dpDisp;
+  const omegaMRpm = omegaRpm * (dpDisp / dmDisp);
+  const omegaMRad = omegaMRpm * ((2 * Math.PI) / 60);
+  const vCyl = qIn3S / area;
+
+  const dpPump = p2 - p1;
+  const dpMotor = p2 - p3;
+  const dpValve = p3 - p4;
+  const dpCyl = p4 - p5;
+  const dpResidual = p5 - p1;
+
+  const tPump = (dpPump * dpDisp) / (2 * Math.PI);
+  const tMotor = (dpMotor * dmDisp) / (2 * Math.PI);
+  const fCyl = area * dpCyl;
+
+  const pIn = dpPump * qIn3S;        // === tPump * omegaPRad
+  const pMotor = dpMotor * qIn3S;    // === tMotor * omegaMRad
+  const pValve = dpValve * qIn3S;    // rugi pencekikan katup
+  const pCyl = dpCyl * qIn3S;        // === fCyl * vCyl
+  const pResidual = dpResidual * qIn3S;
+
+  const isExactMitOmegaP = Math.abs(omegaRpm - PUMP_MIT_OMEGA_RPM) < 0.01;
+  const isExactMitOmegaM = Math.abs(omegaMRpm - (500 / (2 * Math.PI))) < 0.01;
+
+  return {
+    dpDisp, dmDisp, omegaRpm, omegaPRad, omegaMRpm, omegaMRad,
+    isExactMitOmegaP, isExactMitOmegaM,
+    p1, p2, p3, p4, p5, area,
+    qIn3Min, qIn3S, vCyl, vCylMmS: vCyl * PUMP_CONVERSIONS.inPerSecToMmPerSec,
+    dpPump, dpMotor, dpValve, dpCyl, dpResidual,
+    tPump, tMotor, fCyl, fCylKN: (fCyl * PUMP_CONVERSIONS.lbfToNewton) / 1000,
+    pIn, pInWatt: pIn * PUMP_CONVERSIONS.inLbfPerSecToWatt,
+    pMotor, pValve, pCyl, pResidual,
+  };
+}
 
 /**
  * Momentum 2D untuk belokan pipa (elbow): masuk horizontal (+x), keluar pada sudut θ dari +x (+y ke atas).
@@ -81,6 +253,18 @@ export function deriveScenario({
   rocketMDry = ROCKET_DEFAULTS.mDry,
   rocketMdot = ROCKET_DEFAULTS.mDot,
   rocketVe = ROCKET_DEFAULTS.ve,
+  pumpTorque = PUMP_DEFAULTS.torque,
+  pumpOmegaRpm = PUMP_DEFAULTS.omegaRpm,
+  pumpP3 = PUMP_DEFAULTS.p3,
+  pumpP4 = PUMP_DEFAULTS.p4,
+  pumpArea = PUMP_DEFAULTS.area,
+  pumpLossPct = PUMP_DEFAULTS.lossPct,
+  pumpSubMode = 'ex1',
+  pumpDp = PUMP_EX2_DEFAULTS.dp,
+  pumpDm = PUMP_EX2_DEFAULTS.dm,
+  pumpP1 = PUMP_EX3_DEFAULTS.p1,
+  pumpP2 = PUMP_EX3_DEFAULTS.p2,
+  pumpP5 = PUMP_EX3_DEFAULTS.p5,
 }) {
   const hyd = computeHydraulicBalance({
     mIn,
@@ -102,6 +286,9 @@ export function deriveScenario({
   const fPlate = mIn * vJet * (1 - cosTheta);
   const eqMass = fPlate / GRAVITY;
   const elbow = computeElbowMomentum({ mIn, elbowVIn, elbowVOut, elbowAngle });
+  const pump = computePumpPower({ pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct });
+  const pumpEx2 = computePumpMotorPower({ pumpDp, pumpDm, pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct });
+  const pumpEx3 = computePumpGaugesPower({ pumpDp, pumpDm, pumpOmegaRpm, pumpP1, pumpP2, pumpP3, pumpP4, pumpP5, pumpArea });
 
   // Roket (1D vertikal ideal, tanpa drag dan tanpa gravitasi; arah atas +)
   const rocketMass = Number.isFinite(telemetry.rocketMass) ? telemetry.rocketMass : rocketM0;
@@ -117,7 +304,11 @@ export function deriveScenario({
   const rocketPropFrac = Math.max(0, Math.min(1, rocketPropRemain / rocketPropMax));
 
   const fluidObj = FLUIDS[fluid];
-  const concept = (mode === 'jet' && jetSubMode === 'elbow') ? CONCEPTS.elbow : CONCEPTS[mode];
+  const concept = (mode === 'jet' && jetSubMode === 'elbow')
+    ? CONCEPTS.elbow
+    : mode === 'pump'
+      ? (pumpSubMode === 'ex2' ? CONCEPTS.pumpEx2 : pumpSubMode === 'ex3' ? CONCEPTS.pumpEx3 : CONCEPTS.pump)
+      : CONCEPTS[mode];
   // Header + regime status
   let pageTitle = 'Tangki statis dan neraca massa';
   let pageSubtitle = 'Bandingkan ruang di dalam batas (Control Volume) dengan permukaan imajiner tempat fluida melintas (Control Surface)';
@@ -173,7 +364,7 @@ export function deriveScenario({
       else if (jetAngle < 90) regimeLabel = 'Defleksi maju · F < ṁv';
       else regimeLabel = 'Defleksi balik · F > ṁv';
     }
-  } else {
+  } else if (mode === 'rocket') {
     pageTitle = 'Roket dan momentum buang (Moving CV)';
     pageSubtitle = 'Gas buang meninggalkan Control Volume bergerak (model 1D vertikal ideal tanpa drag dan gravitasi); bandingkan pengamatan dari acuan roket dan acuan tanah';
     if (rocketBurnout) {
@@ -189,11 +380,64 @@ export function deriveScenario({
       regimeDot = 'bg-inkMuted';
       regimeLabel = 'Diam';
     }
+  } else {
+    if (pumpSubMode === 'ex2') {
+      pageTitle = 'Pompa, motor, & silinder (Contoh II)';
+      pageSubtitle = 'Kontinuitas debit volumetrik dan neraca daya dua keluaran (poros motor dan batang piston) untuk mencari kecepatan ω_m dan torsi motor T_m';
+      if (pumpEx2.pIn < 0.05) {
+        regimeDot = 'bg-inkMuted';
+        regimeLabel = 'Tanpa daya masuk · P_in = 0';
+      } else if (pumpEx2.pMotor < 0) {
+        regimeDot = 'bg-neg';
+        regimeLabel = 'T_m < 0 · beban silinder > P_in';
+      } else if (pumpEx2.lossPct > 0) {
+        regimeDot = 'bg-amberTone';
+        regimeLabel = `Ada rugi daya · ${pumpEx2.lossPct}% ke reservoir`;
+      } else {
+        regimeDot = 'bg-pos';
+        regimeLabel = 'Ideal · P_in ≈ P_motor + P_cyl';
+      }
+    } else if (pumpSubMode === 'ex3') {
+      pageTitle = 'Pompa, motor, & silinder dengan gauge p₁–p₅ (Contoh III)';
+      pageSubtitle = 'Pilih Control Surface lokal pada pompa, motor, katup, dan silinder untuk menghitung T_p, ω_m, T_m, rugi katup, serta sisa tekanan balik';
+      if (pumpEx3.omegaRpm < 0.5) {
+        regimeDot = 'bg-inkMuted';
+        regimeLabel = 'Pompa diam · Q = 0';
+      } else if (pumpEx3.dpValve > 0.05) {
+        regimeDot = 'bg-neg';
+        regimeLabel = `Rugi katup · Δp_v = ${pumpEx3.dpValve.toFixed(1).replace('.', ',')} psi`;
+      } else if (Math.abs(pumpEx3.dpResidual) > 0.05) {
+        regimeDot = 'bg-amberTone';
+        regimeLabel = `Sisa p₅ − p₁ = ${pumpEx3.dpResidual.toFixed(1).replace('.', ',')} psi`;
+      } else {
+        regimeDot = 'bg-pos';
+        regimeLabel = 'Loop tertutup · neraca lengkap';
+      }
+    } else {
+      pageTitle = 'Pompa & silinder hidrolik (Power Balance)';
+      pageSubtitle = 'Lacak daya masuk lewat poros pompa dan daya keluar lewat batang piston yang melintasi batas sistem untuk menghitung gaya serta kecepatan piston';
+      if (pump.pIn < 0.05) {
+        regimeDot = 'bg-inkMuted';
+        regimeLabel = 'Tanpa daya masuk · P_in = 0';
+      } else if (!pump.hasForce) {
+        regimeDot = 'bg-neg';
+        regimeLabel = 'Δp = 0 · F_cyl = 0 lbf';
+      } else if (pump.dp < 0) {
+        regimeDot = 'bg-neg';
+        regimeLabel = 'Tekanan balik (p₃ < p₄) · mundur';
+      } else if (pump.lossPct > 0) {
+        regimeDot = 'bg-amberTone';
+        regimeLabel = `Ada rugi daya · ${pump.lossPct}% ke reservoir`;
+      } else {
+        regimeDot = 'bg-pos';
+        regimeLabel = 'Ideal · P_in ≈ P_out';
+      }
+    }
   }
 
   return {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta, sinTheta,
-    hyd, elbow,
+    hyd, elbow, pump, pumpEx2, pumpEx3,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketPropFrac,
     fluidObj, concept,

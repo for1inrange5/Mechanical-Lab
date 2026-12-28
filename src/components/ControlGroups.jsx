@@ -1,6 +1,6 @@
 import { FLUIDS } from '../data/fluids.js';
-import { fmt1, fmtSigned1 } from '../lib/format.js';
-import { ROCKET_PRESETS } from '../simulation/initial.js';
+import { fmt1, fmt2, fmtInt, fmtSigned1 } from '../lib/format.js';
+import { PUMP_EX2_PRESETS, PUMP_EX3_PRESETS, PUMP_MIT_OMEGA_RPM, PUMP_PRESETS, ROCKET_PRESETS } from '../simulation/initial.js';
 import Tex from './Tex.jsx';
 
 // Grup kontrol yang dipakai bersama oleh Sidebar desktop dan panel kontrol mobile.
@@ -14,12 +14,25 @@ export function ScenarioControls({ sim, mOutEff }) {
     rocketM0, setRocketM0, rocketMDry, setRocketMDry,
     rocketMdot, setRocketMdot, rocketVe, setRocketVe,
     rocketFrame, setRocketFrame, applyRocketPreset,
+    pumpTorque, setPumpTorque, pumpOmegaRpm, setPumpOmegaRpm,
+    pumpP3, setPumpP3, pumpP4, setPumpP4, pumpArea, setPumpArea,
+    pumpLossPct, setPumpLossPct, applyPumpPreset,
+    pumpSubMode, setPumpSubMode, pumpDp, setPumpDp, pumpDm, setPumpDm,
+    pumpP1, setPumpP1, pumpP2, setPumpP2, pumpP5, setPumpP5,
   } = sim;
+
+  const isExactMitOmega = Math.abs(pumpOmegaRpm - PUMP_MIT_OMEGA_RPM) < 0.01;
 
   return (
     <div className="flex flex-col gap-3.5">
       <div className="text-[12px] text-inkMuted px-1">
-        {mode === 'rocket'
+        {mode === 'pump'
+          ? (pumpSubMode === 'ex2'
+            ? 'Parameter pompa, motor & silinder (Ex II)'
+            : pumpSubMode === 'ex3'
+              ? 'Parameter & gauge p₁–p₅ (Ex III)'
+              : 'Parameter pompa & silinder (Ex I)')
+          : mode === 'rocket'
           ? 'Parameter roket (1D vertikal ideal)'
           : mode === 'jet'
             ? (jetSubMode === 'elbow' ? 'Parameter belokan pipa (Momentum 2D)' : 'Parameter semburan jet (Momentum Flow)')
@@ -47,7 +60,7 @@ export function ScenarioControls({ sim, mOutEff }) {
         </div>
       )}
 
-      {mode !== 'rocket' && (
+      {mode !== 'rocket' && mode !== 'pump' && (
         <div className="flex flex-col gap-1.5 px-1">
           <div className="flex items-center justify-between text-[13px]">
             <label htmlFor="sliderIn" className="text-inkSecondary">
@@ -57,6 +70,226 @@ export function ScenarioControls({ sim, mOutEff }) {
           </div>
           <input id="sliderIn" type="range" min="0" max="15" step="0.5" value={mIn} onChange={(e) => setMIn(parseFloat(e.target.value))} />
         </div>
+      )}
+
+      {mode === 'pump' && (
+        <>
+          <div className="grid grid-cols-3 gap-1.5 px-1">
+            {[['ex1', 'Ex I'], ['ex2', 'Ex II'], ['ex3', 'Ex III']].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={pumpSubMode === k}
+                onClick={() => setPumpSubMode(k)}
+                className={`surface-raised h-10 lg:h-8 px-1.5 text-[12px] ${pumpSubMode === k ? 'text-inkPrimary border-accent/50 bg-bgRaised' : 'text-inkMuted bg-transparent'}`}
+              >{lbl}</button>
+            ))}
+          </div>
+
+          {pumpSubMode === 'ex1' && (
+            <>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpTorque" className="text-inkSecondary">Torsi pompa <Tex math="T_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{fmt1(pumpTorque)} in·lbf</span>
+                </div>
+                <input id="sliderPumpTorque" type="range" min="1" max="50" step="1" value={pumpTorque} onChange={(e) => setPumpTorque(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpOmega" className="text-inkSecondary">Putaran <Tex math="\omega_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{isExactMitOmega ? '1000/(2π)' : fmt1(pumpOmegaRpm)} rpm</span>
+                </div>
+                <input id="sliderPumpOmega" type="range" min="0" max="500" step="1" value={pumpOmegaRpm} onChange={(e) => setPumpOmegaRpm(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP3" className="text-inkSecondary">Tekanan masuk <Tex math="p_3" /></label>
+                  <span className="font-mono text-amberTone tabular-nums">{fmtInt(pumpP3)} psi</span>
+                </div>
+                <input id="sliderPumpP3" type="range" min="0" max="3000" step="1" value={pumpP3} onChange={(e) => setPumpP3(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP4" className="text-inkSecondary">Tekanan balik <Tex math="p_4" /></label>
+                  <span className="font-mono text-inkPrimary tabular-nums">{fmtInt(pumpP4)} psi</span>
+                </div>
+                <input id="sliderPumpP4" type="range" min="0" max="500" step="1" value={pumpP4} onChange={(e) => setPumpP4(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpArea" className="text-inkSecondary">Luas piston <Tex math="A_{\text{cyl}}" /></label>
+                  <span className="font-mono text-accent tabular-nums">{fmt1(pumpArea)} in²</span>
+                </div>
+                <input id="sliderPumpArea" type="range" min="1" max="40" step="1" value={pumpArea} onChange={(e) => setPumpArea(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpLoss" className="text-inkSecondary">Rugi daya <Tex math="P_{\text{loss}}" /></label>
+                  <span className={`font-mono tabular-nums ${pumpLossPct > 0 ? 'text-neg' : 'text-inkMuted'}`}>{pumpLossPct}%</span>
+                </div>
+                <input id="sliderPumpLoss" type="range" min="0" max="60" step="5" value={pumpLossPct} onChange={(e) => setPumpLossPct(parseInt(e.target.value, 10))} />
+              </div>
+              <div className="flex flex-col gap-2 px-1">
+                <div className="text-[12px] text-inkMuted">Contoh kasus</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11.5px]" onClick={() => applyPumpPreset('mit')}>{PUMP_PRESETS.mit.label}</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11.5px]" onClick={() => applyPumpPreset('light')}>Ringan</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11.5px]" onClick={() => applyPumpPreset('loss')}>{PUMP_PRESETS.loss.label}</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {pumpSubMode === 'ex2' && (
+            <>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpDp" className="text-inkSecondary">Perpindahan pompa <Tex math="D_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{fmt2(pumpDp)} in³/rev</span>
+                </div>
+                <input id="sliderPumpDp" type="range" min="0.1" max="2.0" step="0.05" value={pumpDp} onChange={(e) => setPumpDp(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpDm" className="text-inkSecondary">Perpindahan motor <Tex math="D_m" /></label>
+                  <span className="font-mono text-amberTone tabular-nums">{fmt2(pumpDm)} in³/rev</span>
+                </div>
+                <input id="sliderPumpDm" type="range" min="0.2" max="3.0" step="0.05" value={pumpDm} onChange={(e) => setPumpDm(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpTorque" className="text-inkSecondary">Torsi pompa <Tex math="T_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{fmt2(pumpTorque)} in·lbf</span>
+                </div>
+                <input id="sliderPumpTorque" type="range" min="1" max="30" step="0.02" value={pumpTorque} onChange={(e) => setPumpTorque(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpOmega" className="text-inkSecondary">Putaran <Tex math="\omega_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{isExactMitOmega ? '1000/(2π)' : fmt1(pumpOmegaRpm)} rpm</span>
+                </div>
+                <input id="sliderPumpOmega" type="range" min="0" max="500" step="1" value={pumpOmegaRpm} onChange={(e) => setPumpOmegaRpm(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP3" className="text-inkSecondary">Tekanan <Tex math="p_3" /></label>
+                  <span className="font-mono text-inkPrimary tabular-nums">{fmt1(pumpP3)} psi</span>
+                </div>
+                <input id="sliderPumpP3" type="range" min="0" max="200" step="1" value={pumpP3} onChange={(e) => setPumpP3(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP4" className="text-inkSecondary">Tekanan balik <Tex math="p_4" /></label>
+                  <span className="font-mono text-inkPrimary tabular-nums">{fmt1(pumpP4)} psi</span>
+                </div>
+                <input id="sliderPumpP4" type="range" min="0" max="150" step="0.2" value={pumpP4} onChange={(e) => setPumpP4(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpArea" className="text-inkSecondary">Luas piston <Tex math="A_{\text{cyl}}" /></label>
+                  <span className="font-mono text-accent tabular-nums">{fmt1(pumpArea)} in²</span>
+                </div>
+                <input id="sliderPumpArea" type="range" min="1" max="20" step="0.5" value={pumpArea} onChange={(e) => setPumpArea(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpLoss" className="text-inkSecondary">Rugi daya <Tex math="P_{\text{loss}}" /></label>
+                  <span className={`font-mono tabular-nums ${pumpLossPct > 0 ? 'text-neg' : 'text-inkMuted'}`}>{pumpLossPct}%</span>
+                </div>
+                <input id="sliderPumpLoss" type="range" min="0" max="60" step="5" value={pumpLossPct} onChange={(e) => setPumpLossPct(parseInt(e.target.value, 10))} />
+              </div>
+              <div className="flex flex-col gap-2 px-1">
+                <div className="text-[12px] text-inkMuted">Contoh kasus</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('mit')}>MIT</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('closed')}>{PUMP_EX2_PRESETS.closed.label}</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('equalD')}>{PUMP_EX2_PRESETS.equalD.label}</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {pumpSubMode === 'ex3' && (
+            <>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpDp" className="text-inkSecondary">Perpindahan pompa <Tex math="D_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{fmt2(pumpDp)} in³/rev</span>
+                </div>
+                <input id="sliderPumpDp" type="range" min="0.1" max="2.0" step="0.05" value={pumpDp} onChange={(e) => setPumpDp(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpDm" className="text-inkSecondary">Perpindahan motor <Tex math="D_m" /></label>
+                  <span className="font-mono text-amberTone tabular-nums">{fmt2(pumpDm)} in³/rev</span>
+                </div>
+                <input id="sliderPumpDm" type="range" min="0.2" max="3.0" step="0.05" value={pumpDm} onChange={(e) => setPumpDm(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpOmega" className="text-inkSecondary">Putaran <Tex math="\omega_p" /></label>
+                  <span className="font-mono text-pos tabular-nums">{isExactMitOmega ? '1000/(2π)' : fmt1(pumpOmegaRpm)} rpm</span>
+                </div>
+                <input id="sliderPumpOmega" type="range" min="0" max="500" step="1" value={pumpOmegaRpm} onChange={(e) => setPumpOmegaRpm(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP1" className="text-inkSecondary">Tekanan <Tex math="p_1" /></label>
+                  <span className="font-mono text-inkPrimary tabular-nums">{fmt1(pumpP1)} psi</span>
+                </div>
+                <input id="sliderPumpP1" type="range" min="0" max="80" step="1" value={pumpP1} onChange={(e) => setPumpP1(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP2" className="text-inkSecondary">Tekanan <Tex math="p_2" /></label>
+                  <span className="font-mono text-pos tabular-nums">{fmt1(pumpP2)} psi</span>
+                </div>
+                <input id="sliderPumpP2" type="range" min="10" max="250" step="1" value={pumpP2} onChange={(e) => setPumpP2(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP3" className="text-inkSecondary">Tekanan <Tex math="p_3" /></label>
+                  <span className="font-mono text-amberTone tabular-nums">{fmt1(pumpP3)} psi</span>
+                </div>
+                <input id="sliderPumpP3" type="range" min="0" max="200" step="1" value={pumpP3} onChange={(e) => setPumpP3(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP4" className="text-inkSecondary">Tekanan <Tex math="p_4" /></label>
+                  <span className="font-mono text-accent tabular-nums">{fmt1(pumpP4)} psi</span>
+                </div>
+                <input id="sliderPumpP4" type="range" min="0" max="200" step="1" value={pumpP4} onChange={(e) => setPumpP4(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpP5" className="text-inkSecondary">Tekanan <Tex math="p_5" /></label>
+                  <span className="font-mono text-inkPrimary tabular-nums">{fmt1(pumpP5)} psi</span>
+                </div>
+                <input id="sliderPumpP5" type="range" min="0" max="100" step="0.2" value={pumpP5} onChange={(e) => setPumpP5(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-1.5 px-1">
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="sliderPumpArea" className="text-inkSecondary">Luas piston <Tex math="A_{\text{cyl}}" /></label>
+                  <span className="font-mono text-accent tabular-nums">{fmt1(pumpArea)} in²</span>
+                </div>
+                <input id="sliderPumpArea" type="range" min="1" max="20" step="0.5" value={pumpArea} onChange={(e) => setPumpArea(parseFloat(e.target.value))} />
+              </div>
+              <div className="flex flex-col gap-2 px-1">
+                <div className="text-[12px] text-inkMuted">Contoh kasus</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('mit')}>MIT</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('throttle')}>{PUMP_EX3_PRESETS.throttle.label}</button>
+                  <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPumpPreset('closed')}>{PUMP_EX3_PRESETS.closed.label}</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="text-[11.5px] font-mono text-inkMuted px-1 leading-snug">
+            Satuan MIT · ω_p otomatis rpm → rad/s
+          </div>
+        </>
       )}
 
       {mode === 'rocket' && (

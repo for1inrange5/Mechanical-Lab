@@ -18,10 +18,12 @@ export default function App() {
     jetSubMode, elbowVIn, elbowVOut, elbowAngle,
     hydFrontBias, hydLeak, hydAirBubble,
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+    pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct,
+    pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5,
   } = sim;
   const {
     mOutEff, rateEff, pIn, pOut, fPlate, eqMass, cosTheta,
-    hyd, elbow,
+    hyd, elbow, pump, pumpEx2, pumpEx3,
     rocketMass, rocketVel, rocketBurnTime, rocketBurnout, rocketMdotEff,
     rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain,
     fluidObj, concept,
@@ -31,6 +33,8 @@ export default function App() {
     jetSubMode, elbowVIn, elbowVOut, elbowAngle,
     hydFrontBias, hydLeak, hydAirBubble,
     rocketM0, rocketMDry, rocketMdot, rocketVe, rocketFrame,
+    pumpTorque, pumpOmegaRpm, pumpP3, pumpP4, pumpArea, pumpLossPct,
+    pumpSubMode, pumpDp, pumpDm, pumpP1, pumpP2, pumpP5,
   });
 
   // Di mobile, pindah skenario lewat tab atas selalu membawa pengguna kembali ke kanvas.
@@ -85,6 +89,10 @@ export default function App() {
           rocketPropRemain={rocketPropRemain}
           rocketBurnout={rocketBurnout}
           rocketMdotEff={rocketMdotEff}
+          pump={pump}
+          pumpSubMode={pumpSubMode}
+          pumpEx2={pumpEx2}
+          pumpEx3={pumpEx3}
         />
 
         {/* Di mobile: kanvas sticky + kontrol inline di bawahnya. Di desktop: kolom biasa (lg:contents). */}
@@ -104,7 +112,7 @@ export default function App() {
 
         {/* Chart + Live KaTeX Equation */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4">
-          <HistoryChart mode={mode} jetSubMode={jetSubMode} chartCanvasRef={sim.chartCanvasRef} />
+          <HistoryChart mode={mode} jetSubMode={jetSubMode} pumpSubMode={pumpSubMode} chartCanvasRef={sim.chartCanvasRef} />
           <EquationPanel
             mode={mode}
             mIn={mIn}
@@ -139,6 +147,10 @@ export default function App() {
             rocketAccel={rocketAccel}
             rocketVGasGround={rocketVGasGround}
             rocketFrame={rocketFrame}
+            pump={pump}
+            pumpSubMode={pumpSubMode}
+            pumpEx2={pumpEx2}
+            pumpEx3={pumpEx3}
           />
         </section>
 

@@ -5,4 +5,5 @@ export const SCENARIOS = [
   { id: 'moving', label: '3. Piston bergerak (Moving CV)', shortLabel: 'Piston', icon: 'move-vertical' },
   { id: 'jet', label: '4. Jet ke pelat (Momentum)', shortLabel: 'Jet', icon: 'wind' },
   { id: 'rocket', label: '5. Roket (Moving CV)', shortLabel: 'Roket', icon: 'rocket' },
+  { id: 'pump', label: '6. Pompa & silinder (Power)', shortLabel: 'Pompa', icon: 'cog' },
 ];

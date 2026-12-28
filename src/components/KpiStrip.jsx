@@ -1,4 +1,4 @@
-import { fmt1, fmtFlow, fmtSigned1 } from '../lib/format.js';
+import { fmt1, fmt2, fmt4, fmtFlow, fmtInt, fmtSigned1 } from '../lib/format.js';
 import Tex from './Tex.jsx';
 
 export default function KpiStrip({
@@ -7,10 +7,86 @@ export default function KpiStrip({
   jetSubMode, elbow,
   hyd, hydLeak, hydAirBubble,
   rocketMass, rocketVel, rocketThrust, rocketAccel, rocketVGasGround, rocketPropRemain, rocketBurnout, rocketMdotEff,
+  pump, pumpSubMode, pumpEx2, pumpEx3,
 }) {
   return (
     <section className="grid grid-cols-2 auto-rows-fr lg:grid-cols-4 gap-2 sm:gap-4">
-      {mode === 'jet' && jetSubMode === 'elbow' ? (
+      {mode === 'pump' && pumpSubMode === 'ex2' ? (
+        <>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Putaran motor <Tex math="\omega_m" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-pos">{pumpEx2.isExactMitOmegaM ? '500/(2π)' : fmt1(pumpEx2.omegaMRpm)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · {fmt2(pumpEx2.omegaMRad)} rad/s</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Torsi motor <Tex math="T_m" className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${pumpEx2.tMotor !== null && pumpEx2.tMotor < 0 ? 'text-neg' : 'text-amberTone'}`}>{pumpEx2.tMotor !== null ? fmt2(pumpEx2.tMotor) : '—'}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">in·lbf · P_m = {fmt1(pumpEx2.pMotor)} in·lbf/s</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Gaya piston <Tex math="F_{\text{cyl}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-accent">{fmt1(pumpEx2.fCyl)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">lbf · v_cyl = {fmt4(pumpEx2.vCyl)} in/s</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Debit aliran <Tex math="Q" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{fmt2(pumpEx2.qIn3S)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">in³/s · {fmt1(pumpEx2.qIn3Min)} in³/min</div>
+          </div>
+        </>
+      ) : mode === 'pump' && pumpSubMode === 'ex3' ? (
+        <>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Torsi pompa <Tex math="T_p" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-pos">{fmt2(pumpEx3.tPump)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">in·lbf · Δp_p = {fmt1(pumpEx3.dpPump)} psi</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Putaran motor <Tex math="\omega_m" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{pumpEx3.isExactMitOmegaM ? '500/(2π)' : fmt1(pumpEx3.omegaMRpm)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · {fmt2(pumpEx3.omegaMRad)} rad/s</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Torsi motor <Tex math="T_m" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmt2(pumpEx3.tMotor)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">in·lbf · Δp_m = {fmt1(pumpEx3.dpMotor)} psi</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Gaya piston <Tex math="F_{\text{cyl}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-accent">{fmt1(pumpEx3.fCyl)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">lbf · v_cyl = {fmt4(pumpEx3.vCyl)} in/s</div>
+          </div>
+        </>
+      ) : mode === 'pump' ? (
+        <>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Daya masuk <Tex math="P_{\text{in}}" className="text-inkPrimary" /></div>
+            <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-pos">{fmt1(pump.pIn)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">in·lbf/s · ≈ {fmt1(pump.pInWatt)} W</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Gaya piston <Tex math="F_{\text{cyl}}" className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${pump.dp < 0 ? 'text-neg' : 'text-amberTone'}`}>{fmtInt(pump.fCyl)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">lbf · ≈ {fmt1(pump.fCylKN)} kN</div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Kecepatan <Tex math="v_{\text{cyl}}" className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${!pump.hasForce ? 'text-inkMuted' : pump.vCyl < 0 ? 'text-neg' : 'text-accent'}`}>
+              {pump.vCyl !== null ? fmt4(pump.vCyl) : '—'}
+            </div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
+              {pump.vCylMmS !== null ? `in/s · ≈ ${fmt2Or1(pump.vCylMmS)} mm/s` : 'Δp = 0 (tak terdefinisi)'}
+            </div>
+          </div>
+          <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+            <div className="text-[12px] sm:text-[13px] text-inkSecondary">Daya keluar <Tex math="P_{\text{out}}" className="text-inkPrimary" /></div>
+            <div className={`font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums ${pump.lossPct > 0 ? 'text-amberTone' : 'text-inkPrimary'}`}>{fmt1(pump.pOut)}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">
+              in·lbf/s · rugi {fmt1(pump.pLoss)} ({pump.lossPct}%)
+            </div>
+          </div>
+        </>
+      ) : mode === 'jet' && jetSubMode === 'elbow' ? (
         <>
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Komponen x <Tex math="F_x" className="text-inkPrimary" /></div>
@@ -182,4 +258,9 @@ export default function KpiStrip({
       )}
     </section>
   );
+}
+
+function fmt2Or1(n) {
+  if (!Number.isFinite(n)) return '0,0';
+  return (Math.abs(n) < 10 ? n.toFixed(2) : n.toFixed(1)).replace('.', ',');
 }

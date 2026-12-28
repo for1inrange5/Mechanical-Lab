@@ -1,16 +1,21 @@
 import Tex from './Tex.jsx';
 
-export default function HistoryChart({ mode, jetSubMode = 'plate', chartCanvasRef }) {
+export default function HistoryChart({ mode, jetSubMode = 'plate', pumpSubMode = 'ex1', chartCanvasRef }) {
   const isElbow = mode === 'jet' && jetSubMode === 'elbow';
+  const isPumpMulti = mode === 'pump' && (pumpSubMode === 'ex2' || pumpSubMode === 'ex3');
   return (
     <div className="surface-card p-4 sm:p-5 xl:col-span-7 flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
           <h2 className="text-[15px] font-medium text-inkPrimary">
-            {mode === 'rocket' ? 'Riwayat dorongan, kecepatan, dan massa roket' : isElbow ? 'Riwayat komponen gaya pada belokan pipa' : mode === 'jet' ? 'Riwayat momentum pada pelat/sudu' : mode === 'hydraulic' ? 'Riwayat neraca manifold 4 roda' : mode === 'moving' ? 'Riwayat aliran pada silinder' : 'Riwayat neraca massa'}
+            {mode === 'pump' ? 'Riwayat neraca daya (Power Balance)' : mode === 'rocket' ? 'Riwayat dorongan, kecepatan, dan massa roket' : isElbow ? 'Riwayat komponen gaya pada belokan pipa' : mode === 'jet' ? 'Riwayat momentum pada pelat/sudu' : mode === 'hydraulic' ? 'Riwayat neraca manifold 4 roda' : mode === 'moving' ? 'Riwayat aliran pada silinder' : 'Riwayat neraca massa'}
           </h2>
           <p className="text-[12px] text-inkMuted mt-0.5">
-            {mode === 'rocket'
+            {mode === 'pump'
+              ? (isPumpMulti
+                ? 'Daya poros pompa (P_in), daya motor (P_motor), dan daya silinder (P_cyl) dalam in·lbf/s'
+                : 'Daya poros masuk (P_in), daya mekanik piston keluar (P_out), dan rugi daya (P_loss) dalam in·lbf/s')
+              : mode === 'rocket'
               ? 'Gaya dorong (sumbu kiri, N), kecepatan roket dan massa total (sumbu kanan, m/s & kg) dalam 20 detik terakhir'
               : isElbow
                 ? 'Komponen Fx, Fy, dan resultan |F| = ṁ|v_out − v_in| dalam Newton (20 detik terakhir)'
@@ -22,7 +27,21 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', chartCanvasRe
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-inkSecondary">
-          {mode === 'rocket' ? (
+          {mode === 'pump' ? (
+            isPumpMulti ? (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="P_{\text{in}}" /></span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="P_m" /></span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="P_{\text{cyl}}" /></span>
+              </>
+            ) : (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-pos inline-block"></span><Tex math="P_{\text{in}}" /></span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="P_{\text{out}}" /></span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-neg inline-block"></span><Tex math="P_{\text{loss}}" /></span>
+              </>
+            )
+          ) : mode === 'rocket' ? (
             <>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-amberTone inline-block"></span><Tex math="F_{\text{thrust}}" /> (N)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-[2px] bg-accent inline-block"></span><Tex math="v_{\text{roket}}" /> (m/s)</span>

@@ -19,6 +19,7 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
           <span className="flex items-center gap-1.5"><span className="inline-block w-3 border-t-[1.5px] border-dashed border-accent"></span>CS</span>
           {mode === 'jet' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Momentum</span>}
           {mode === 'rocket' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-amberTone"></span>Dorong</span>}
+          {mode === 'pump' && <span className="hidden sm:flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-pos"></span>Daya</span>}
         </div>
       </div>
       <div className="canvas-stage relative w-full h-[300px] sm:h-[400px]">
