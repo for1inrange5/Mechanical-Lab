@@ -6,6 +6,7 @@ import KpiStrip from './components/KpiStrip.jsx';
 import { MobileControls, MobileTopBar } from './components/MobileChrome.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import SimulationCanvas from './components/SimulationCanvas.jsx';
+import { RichText } from './components/Tex.jsx';
 import { useIsDesktop } from './lib/useMediaQuery.js';
 import { deriveScenario } from './simulation/derive.js';
 import { useSimulation } from './simulation/useSimulation.js';
@@ -60,11 +61,11 @@ export default function App() {
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-3">
           <div>
             <h1 className="text-[22px] sm:text-[28px] font-medium leading-[1.15] tracking-tight text-inkPrimary">{pageTitle}</h1>
-            <p className="text-[13px] sm:text-[14px] text-inkSecondary mt-1 sm:mt-1.5 max-w-[70ch] leading-relaxed sm:leading-normal">{pageSubtitle}</p>
+            <p className="text-[13px] sm:text-[14px] text-inkSecondary mt-1 sm:mt-1.5 max-w-[70ch] leading-relaxed sm:leading-normal"><RichText text={pageSubtitle} /></p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 whitespace-nowrap">
             <span className={`inline-block w-2 h-2 rounded-full ${regimeDot}`}></span>
-            <span className="font-mono text-[12px] text-inkSecondary tabular-nums">{regimeLabel}</span>
+            <span className="font-mono text-[12px] text-inkSecondary tabular-nums"><RichText text={regimeLabel} /></span>
           </div>
         </header>
 

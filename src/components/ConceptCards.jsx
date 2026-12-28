@@ -1,4 +1,4 @@
-import Tex from './Tex.jsx';
+import Tex, { RichText } from './Tex.jsx';
 
 export default function ConceptCards({ concept }) {
   return (
@@ -13,11 +13,11 @@ export default function ConceptCards({ concept }) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         {concept.cards.map((c, idx) => (
           <div key={idx} className="surface-raised p-3.5 sm:p-4 flex flex-col gap-2.5">
-            <div className="text-[13px] font-medium text-inkPrimary">{c.title}</div>
+            <div className="text-[13px] font-medium text-inkPrimary"><RichText text={c.title} /></div>
             <div className={`py-1 ${c.color} overflow-x-auto`}>
               <Tex math={c.tex} display={true} />
             </div>
-            <p className="text-[13px] text-inkSecondary leading-relaxed">{c.body}</p>
+            <p className="text-[13px] text-inkSecondary leading-relaxed"><RichText text={c.body} /></p>
           </div>
         ))}
       </div>

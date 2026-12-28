@@ -240,7 +240,7 @@ export const CONCEPTS = {
         title: '2. Duduk di atas arm (relatif)',
         tex: '-\\frac{N_s}{N_r} = \\frac{\\omega_r - \\omega_a}{\\omega_s - \\omega_a}',
         color: 'text-accent',
-        body: 'Coba ubah kerangka ke “Duduk di arm”: carrier tampak diam dan kecepatan sun serta ring berkurang sebesar ω_a. Cukup ganti ω komponen yang dikunci menjadi 0 untuk memecahkan semua kasus.',
+        body: 'Coba ubah kerangka ke “Duduk di arm”: carrier tampak diam dan kecepatan sun serta ring berkurang sebesar $\\omega_a$. Cukup ganti $\\omega$ komponen yang dikunci menjadi 0 untuk memecahkan semua kasus.',
       },
       {
         title: '3. Reverse, reduksi, & torsi',
@@ -256,16 +256,16 @@ export const CONCEPTS = {
     badge: 'Topik 8 / 8 · Lead Screw',
     cards: [
       {
-        title: '1. Arti Lead (l) & laju maju',
+        title: '1. Arti Lead ($l$) & laju maju',
         tex: 'v = \\left(\\frac{\\omega}{2\\pi}\\right) l',
         color: 'text-accent',
-        body: 'Lead (l) adalah jarak gerak lurus poros dalam 1 putaran penuh (2π rad). Pada ulir tunggal (single-start), lead sama dengan pitch antar puncak ulir.',
+        body: 'Lead ($l$) adalah jarak gerak lurus poros dalam 1 putaran penuh ($2\\pi\\;\\text{rad}$). Pada ulir tunggal (single-start), lead sama dengan pitch antar puncak ulir.',
       },
       {
         title: '2. Neraca daya pada CV ulir',
         tex: 'P_{\\text{applied}} = P_{\\text{exert}} + P_{\\text{loss}} + \\frac{dE_{\\text{stretch}}}{dt}',
         color: 'text-pos',
-        body: 'Daya torsi masuk T·ω terbagi menjadi kerja dorong berguna F·v, panas gesekan ulir T_friction·ω, dan regangan elastis poros (0 saat kondisi tunak).',
+        body: 'Daya torsi masuk $T\\cdot\\omega$ terbagi menjadi kerja dorong berguna $F\\cdot v$, panas gesekan ulir $T_{\\text{friction}}\\cdot\\omega$, dan regangan elastis poros (0 saat kondisi tunak).',
       },
       {
         title: '3. Gaya besar & self-locking',

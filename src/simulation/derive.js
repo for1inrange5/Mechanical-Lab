@@ -526,7 +526,7 @@ export function deriveScenario({
     pageSubtitle = 'Turunkan rasio kecepatan dari trik Patrick Petri: tahan arm diam lalu ubah ke kecepatan relatif untuk kombinasi input, output, dan pengunci mana pun';
     if (Math.abs(planetary.omegaIn) < 0.5) {
       regimeDot = 'bg-inkMuted';
-      regimeLabel = 'Berhenti · ω_in = 0';
+      regimeLabel = 'Berhenti · $\\omega_{\\text{in}} = 0$';
     } else if (planetary.lock === 'arm') {
       regimeDot = 'bg-amberTone';
       regimeLabel = `Reverse · rasio ${planetary.ratio.toFixed(2).replace('.', ',')}×`;
@@ -539,7 +539,7 @@ export function deriveScenario({
     }
   } else if (mode === 'screw') {
     pageTitle = 'Mekanisme ulir & aliran daya (Lead Screw)';
-    pageSubtitle = 'Ubah gerak putar (torsi) menjadi gaya dorong lurus lewat lead (l); amati rugi gesekan ulir, regangan elastis poros, dan syarat self-locking';
+    pageSubtitle = 'Ubah gerak putar (torsi) menjadi gaya dorong lurus lewat lead ($l$); amati rugi gesekan ulir, regangan elastis poros, dan syarat self-locking';
     if (screw.pApplied < 0.05) {
       regimeDot = 'bg-inkMuted';
       regimeLabel = 'Diam · tanpa torsi/putaran';

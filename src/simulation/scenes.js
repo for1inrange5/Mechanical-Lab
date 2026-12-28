@@ -1,7 +1,7 @@
 // Adegan (scene) penggambaran tiap skenario simulasi di Canvas 2D.
 import { FLUIDS } from '../data/fluids.js';
 import { fmt1, fmt4, fmtFlow, fmtInt, fmtSigned1 } from '../lib/format.js';
-import { drawArrow, drawCSBox, drawDottedText } from './draw.js';
+import { drawArrow, drawCSBox, drawDottedText, drawMathPill, drawMathSubText } from './draw.js';
 import { computeElbowMomentum, computeHydraulicBalance, computePlanetary, computePumpGaugesPower, computePumpMotorPower, computePumpPower, computeScrewPower } from './derive.js';
 import { drawHoverHighlight, markLabel, markPart, markTextLabel, mathTagWithInspect, resetInspect, tagWithInspect } from './inspect.js';
 
@@ -2870,11 +2870,12 @@ export function drawPlanetaryScene(ctx, s, _parts, viewW, viewH) {
   else if (pg.lock === 'arm') drawLockTab(planetCenters[0].x, planetCenters[0].y - 1);
   else drawLockTab(cx, cy);
 
-  tagWithInspect(
-    ctx, s, 'framePill', 12, 18,
+  const framePillRect = drawMathPill(
+    ctx, s.showLabels, 12, 18,
     isArmFrame ? 'Acuan: Duduk di arm (ω′_a = 0)' : 'Acuan: Tanah (absolut)',
     isArmFrame ? '#d99b26' : '#38bdf8', 'left',
   );
+  markLabel(s, 'framePill', framePillRect);
 
   const dirLabel = (w) => (Math.abs(w) < 0.05 ? 'diam' : w > 0 ? 'CCW' : 'CW');
   const rows = [
@@ -2903,26 +2904,33 @@ export function drawPlanetaryScene(ctx, s, _parts, viewW, viewH) {
       ctx.stroke();
       ctx.fillStyle = r.color;
       ctx.fillRect(rx, ry + 8, 3, 28);
-      ctx.font = '500 12px "IBM Plex Sans", sans-serif';
-      ctx.fillStyle = r.color;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(r.title + (r.locked ? ' · LOCK' : ''), rx + 12, ry + 15);
+      drawMathSubText(ctx, r.title + (r.locked ? ' · LOCK' : ''), rx + 12, ry + 19, {
+        font: '500 12px "IBM Plex Sans", sans-serif',
+        size: 12,
+        weight: '500',
+        color: r.color,
+        align: 'left',
+      });
       ctx.font = '400 11.5px "IBM Plex Mono", monospace';
       ctx.fillStyle = '#ededed';
-      ctx.fillText(r.sub, rx + 12, ry + 31);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(r.sub, rx + 12, ry + 32);
       ctx.restore();
       markLabel(s, r.id, { x: rx, y: ry, w: rw, h: 44 }, 0, 0);
     }
-    ctx.save();
-    ctx.font = '400 11px "IBM Plex Mono", monospace';
-    ctx.fillStyle = '#85858b';
-    ctx.textAlign = 'left';
-    ctx.fillText(
-      `−N_s/N_r = ${(-pg.ns / pg.nr).toFixed(3).replace('.', ',')}  ·  τ_out = ${fmt1(pg.torqueOut)} N·m (${fmt1(pg.torqueMult)}×)`,
+    drawMathSubText(
+      ctx,
+      `−N_s/N_r = ${(-pg.ns / pg.nr).toFixed(3).replace('.', ',').replace('-', '−')}  ·  τ_out = ${fmt1(pg.torqueOut)} N·m (${fmt1(pg.torqueMult)}×)`,
       rx, startY + rows.length * rowH + 10,
+      {
+        font: '400 11px "IBM Plex Mono", monospace',
+        size: 11,
+        weight: '400',
+        color: '#85858b',
+        align: 'left',
+      },
     );
-    ctx.restore();
   } else if (s.showLabels) {
     const yBot = Math.min(viewH - 14, cy + rOuter + 20);
     tagWithInspect(ctx, s, 'sun', 10, yBot, `S ${fmtSigned1(wSDisp)}`, '#4cc38a', 'left');
@@ -3054,7 +3062,7 @@ export function drawScrewScene(ctx, s, _parts, viewW, viewH) {
     drawArrow(ctx, lx1 - 10, ly, lx1, ly, '#ededed', 1.1);
     drawArrow(ctx, lx2 + 10, ly, lx2, ly, '#ededed', 1.1);
     ctx.restore();
-    tagWithInspect(ctx, s, 'leadDim', narrow ? (lx1 + lx2) * 0.5 : lx2 + 14, narrow ? ly - 15 : ly, narrow ? `l=${fmt1(sc.leadMm)}` : `Lead l = ${fmt1(sc.leadMm)} mm`, '#ededed', narrow ? 'center' : 'left');
+    mathTagWithInspect(ctx, s, 'leadDim', narrow ? (lx1 + lx2) * 0.5 : lx2 + 14, narrow ? ly - 15 : ly, 'l', '', false, narrow ? `=${fmt1(sc.leadMm)}` : ` = ${fmt1(sc.leadMm)} mm`, '#ededed', narrow ? 'center' : 'left');
   }
 
   const fStart = Math.min(csX - 4, shaftX - 4);
@@ -3074,10 +3082,10 @@ export function drawScrewScene(ctx, s, _parts, viewW, viewH) {
   markPart(s, 'torqueIn', { x: tX - 18, y: midY - shaftH * 0.75, w: 38, h: shaftH * 1.5 });
 
   if (s.showLabels) {
-    tagWithInspect(ctx, s, 'forceOut', narrow ? 8 : Math.max(12, csX - 8), midY + 30, narrow ? `F=${fmtInt(sc.fExert)}N` : `F_exert = ${fmtInt(sc.fExert)} N`, '#d99b26', narrow ? 'left' : 'right');
-    tagWithInspect(ctx, s, 'vArrow', Math.max(8, fEnd), csY - 12, narrow ? `v=${fmt1(sc.vMmS)}` : `v = ${fmt1(sc.vMmS)} mm/s`, '#ededed', 'left');
-    tagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY - shaftH * (narrow ? 1.15 : 0.9), narrow ? `T=${fmt1(sc.torque)}` : `T = ${fmt1(sc.torque)} N·m`, '#4cc38a', 'right');
-    tagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY + shaftH * (narrow ? 1.05 : 0.95), narrow ? (sc.isExactTwoPi ? 'ω=2π' : `ω=${fmt1(sc.omega)}`) : (sc.isExactTwoPi ? 'ω = 2π rad/s' : `ω = ${fmt1(sc.omega)} rad/s`), '#4cc38a', 'right');
+    mathTagWithInspect(ctx, s, 'forceOut', narrow ? 8 : Math.max(12, csX - 8), midY + 30, 'F', narrow ? '' : 'exert', false, narrow ? `=${fmtInt(sc.fExert)}N` : ` = ${fmtInt(sc.fExert)} N`, '#d99b26', narrow ? 'left' : 'right');
+    mathTagWithInspect(ctx, s, 'vArrow', Math.max(8, fEnd), csY - 12, 'v', '', false, narrow ? `=${fmt1(sc.vMmS)}` : ` = ${fmt1(sc.vMmS)} mm/s`, '#ededed', 'left');
+    mathTagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY - shaftH * (narrow ? 1.15 : 0.9), 'T', '', false, narrow ? `=${fmt1(sc.torque)}` : ` = ${fmt1(sc.torque)} N·m`, '#4cc38a', 'right');
+    mathTagWithInspect(ctx, s, 'torqueIn', viewW - 10, midY + shaftH * (narrow ? 1.05 : 0.95), 'ω', '', false, narrow ? (sc.isExactTwoPi ? '=2π' : `=${fmt1(sc.omega)}`) : (sc.isExactTwoPi ? ' = 2π rad/s' : ` = ${fmt1(sc.omega)} rad/s`), '#4cc38a', 'right');
     tagWithInspect(ctx, s, 'nut', nutX + nutW / 2, nutY + nutH + 14, narrow ? 'Nut (diam)' : 'Nut berulir (grounded)', '#a1a1a6', 'center');
   }
 

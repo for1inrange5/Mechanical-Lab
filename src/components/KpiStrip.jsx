@@ -22,7 +22,7 @@ export default function KpiStrip({
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Rasio <Tex math="\omega_{\text{out}}/\omega_{\text{in}}" className="text-inkPrimary" /></div>
             <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-inkPrimary">{planetary.ratio.toFixed(2).replace('.', ',')}×</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kunci {planetary.lockedName} · −N_s/N_r = {(-planetary.ns / planetary.nr).toFixed(2).replace('.', ',')}</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">kunci {planetary.lockedName} · <Tex math={`-\\frac{N_s}{N_r} = ${(-planetary.ns / planetary.nr).toFixed(2).replace('.', '{,}')}`} /></div>
           </div>
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Torsi output <Tex math="\tau_{\text{out}}" className="text-inkPrimary" /></div>
@@ -32,7 +32,7 @@ export default function KpiStrip({
           <div className="surface-card p-2.5 sm:p-5 flex flex-col gap-1.5 sm:gap-2 min-w-0">
             <div className="text-[12px] sm:text-[13px] text-inkSecondary">Planet <Tex math="\omega_p" className="text-inkPrimary" /></div>
             <div className="font-mono text-[22px] sm:text-[28px] font-medium leading-none tabular-nums text-amberTone">{fmtSigned1(planetary.omegaP)}</div>
-            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · N_p = {planetary.np} gigi</div>
+            <div className="text-[10px] min-[381px]:text-[11px] sm:text-[12px] text-inkMuted font-mono leading-snug">rpm · <Tex math={`N_p = ${planetary.np}`} /> gigi</div>
           </div>
         </>
       ) : mode === 'screw' ? (

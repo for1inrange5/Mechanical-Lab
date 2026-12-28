@@ -110,13 +110,13 @@ export function applyChartMode(chart, mode, jetSubMode = 'plate', pumpSubMode = 
     y1.display = false;
     y1.title.display = false;
   } else if (mode === 'planetary') {
-    ds[0].label = 'ω_s sun (rpm)';
+    ds[0].label = 'Sun ω (rpm)';
     ds[0].borderColor = '#4cc38a';
     ds[0].yAxisID = 'y';
-    ds[1].label = 'ω_r ring (rpm)';
+    ds[1].label = 'Ring ω (rpm)';
     ds[1].borderColor = '#d99b26';
     ds[1].yAxisID = 'y';
-    ds[2].label = 'ω_a arm (rpm)';
+    ds[2].label = 'Arm ω (rpm)';
     ds[2].borderColor = '#38bdf8';
     ds[2].backgroundColor = 'rgba(56, 189, 248, 0.08)';
     ds[2].fill = true;
@@ -128,13 +128,13 @@ export function applyChartMode(chart, mode, jetSubMode = 'plate', pumpSubMode = 
     y1.display = false;
     y1.title.display = false;
   } else if (mode === 'screw') {
-    ds[0].label = 'P_applied (W)';
+    ds[0].label = 'Daya masuk (W)';
     ds[0].borderColor = '#4cc38a';
     ds[0].yAxisID = 'y';
-    ds[1].label = 'P_exert (W)';
+    ds[1].label = 'Daya dorong (W)';
     ds[1].borderColor = '#d99b26';
     ds[1].yAxisID = 'y';
-    ds[2].label = 'P_loss (W)';
+    ds[2].label = 'Rugi gesekan (W)';
     ds[2].borderColor = '#e5484d';
     ds[2].backgroundColor = 'rgba(229, 72, 77, 0.10)';
     ds[2].fill = true;

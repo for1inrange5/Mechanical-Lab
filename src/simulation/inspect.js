@@ -653,41 +653,41 @@ const pump = {
 
 const planetary = {
   sun: (s) => ({
-    title: `Sun gear (N_s = ${s.planetNs})`,
+    title: `Sun gear ($N_s = ${s.planetNs}$)`,
     body: s.planetLock === 'sun'
-      ? 'Roda gigi pusat sedang dikunci diam (ω_s = 0) untuk mode overdrive.'
+      ? 'Roda gigi pusat sedang dikunci diam ($\\omega_s = 0$) untuk mode overdrive.'
       : 'Roda gigi pusat di tengah. Pada kondisi arm diam, sun mendorong planet berlawanan arah.',
   }),
   planet: (s) => ({
-    title: `Planet gear (N_p = ${(s.planetNr - s.planetNs) / 2})`,
+    title: `Planet gear ($N_p = ${(s.planetNr - s.planetNs) / 2}$)`,
     body: 'Roda gigi perantara (idler) yang mengait sun di dalam dan ring di luar. Saat arm diam, planet hanya berputar di tempat; saat arm berputar, planet ikut mengorbit.',
   }),
   ring: (s) => ({
-    title: `Ring gear (N_r = ${s.planetNr})`,
+    title: `Ring gear ($N_r = ${s.planetNr}$)`,
     body: s.planetLock === 'ring'
-      ? 'Cincin luar bergigi dalam sedang dikunci diam (ω_r = 0) untuk mode reduksi (gigi 1).'
+      ? 'Cincin luar bergigi dalam sedang dikunci diam ($\\omega_r = 0$) untuk mode reduksi (gigi 1).'
       : 'Cincin luar dengan gigi di sisi dalam. Karena mengait sisi luar planet, arah putarnya berlawanan dengan sun saat arm diam.',
   }),
   arm: (s) => ({
     title: 'Arm / carrier',
     body: s.planetLock === 'arm'
-      ? 'Rangka segitiga pemegang poros planet sedang dikunci diam (ω_a = 0) untuk mode reverse.'
+      ? 'Rangka segitiga pemegang poros planet sedang dikunci diam ($\\omega_a = 0$) untuk mode reverse.'
       : s.planetFrame === 'arm'
-        ? 'Dalam kerangka “Duduk di arm”, carrier tampak diam (ω′_a = 0) sehingga rasio relatif kembali sederhana: ω′_r / ω′_s = −N_s / N_r.'
-        : 'Rangka segitiga pemegang poros planet; berputar pada kecepatan ω_a dan menjadi output reduksi pada Kasus B.',
+        ? 'Dalam kerangka “Duduk di arm”, carrier tampak diam ($\\omega\'_a = 0$) sehingga rasio relatif kembali sederhana: $\\omega\'_r / \\omega\'_s = -N_s / N_r$.'
+        : 'Rangka segitiga pemegang poros planet; berputar pada kecepatan $\\omega_a$ dan menjadi output reduksi pada Kasus B.',
   }),
   groundLock: {
     title: 'Pengunci rangka (grounded)',
-    body: 'Simbol komponen yang dibaut diam ke bodi mesin (ω absolut = 0). Ganti komponen terkunci lewat panel kontrol.',
+    body: 'Simbol komponen yang dibaut diam ke bodi mesin ($\\omega$ absolut $= 0$). Ganti komponen terkunci lewat panel kontrol.',
   },
   framePill: (s) => s.planetFrame === 'arm'
     ? {
       title: 'Kerangka relatif: Duduk di arm',
-      body: 'Trik Patrick Petri: kurangi semua kecepatan sudut sebesar ω_a agar carrier diam dan planetary gear mudah dianalisis seperti roda gigi tetap.',
+      body: 'Trik Patrick Petri: kurangi semua kecepatan sudut sebesar $\\omega_a$ agar carrier diam dan planetary gear mudah dianalisis seperti roda gigi tetap.',
     }
     : {
       title: 'Kerangka absolut: Acuan tanah',
-      body: 'Semua kecepatan sudut (ω_s, ω_p, ω_r, ω_a) diamati terhadap tanah/rangka mesin yang diam.',
+      body: 'Semua kecepatan sudut ($\\omega_s, \\omega_p, \\omega_r, \\omega_a$) diamati terhadap tanah/rangka mesin yang diam.',
     },
 };
 
@@ -699,7 +699,7 @@ const screw = {
   },
   cs: {
     title: 'Control Surface (CS) · mekanisme ulir',
-    body: 'Permukaan imajiner tempat daya rotasi (P_applied) masuk dari kanan dan daya dorong lurus (P_exert) keluar di kiri.',
+    body: 'Permukaan imajiner tempat daya rotasi ($P_{\\text{applied}}$) masuk dari kanan dan daya dorong lurus ($P_{\\text{exert}}$) keluar di kiri.',
     highlight: 'cs',
   },
   nut: {
@@ -708,27 +708,27 @@ const screw = {
   },
   shaft: {
     title: 'Shaft berulir luar (screw)',
-    body: 'Poros berulir yang berputar dengan kecepatan sudut ω dan bergeser lurus dengan kecepatan v = (ω / 2π) · l.',
+    body: 'Poros berulir yang berputar dengan kecepatan sudut $\\omega$ dan bergeser lurus dengan kecepatan $v = (\\omega / 2\\pi)l$.',
   },
   leadDim: (s) => ({
-    title: `Lead (l = ${s.screwLeadMm.toFixed(1).replace('.', ',')} mm)`,
-    body: 'Jarak gerak lurus poros dalam satu putaran penuh (2π rad). Pada ulir tunggal, nilai lead sama dengan pitch antar puncak ulir.',
+    title: `Lead ($l = ${s.screwLeadMm.toFixed(1).replace('.', '{,}')}\\;\\text{mm}$)`,
+    body: 'Jarak gerak lurus poros dalam satu putaran penuh ($2\\pi\\;\\text{rad}$). Pada ulir tunggal, nilai lead sama dengan pitch antar puncak ulir.',
   }),
   torqueIn: {
-    title: 'Daya masuk (P_applied = T_applied · ω)',
+    title: 'Daya masuk ($P_{\\text{applied}} = T_{\\text{applied}}\\cdot\\omega$)',
     body: 'Torsi dan kecepatan putar yang diberikan motor atau tangan ke ujung kanan poros ulir.',
   },
   forceOut: {
-    title: 'Gaya dorong keluar (F_exert)',
-    body: 'Gaya aksial berguna di ujung poros: F_exert = P_exert / v. Makin kecil lead, makin besar keuntungan mekanisnya.',
+    title: 'Gaya dorong keluar ($F_{\\text{exert}}$)',
+    body: 'Gaya aksial berguna di ujung poros: $F_{\\text{exert}} = P_{\\text{exert}} / v$. Makin kecil lead, makin besar keuntungan mekanisnya.',
   },
   vArrow: {
-    title: 'Kecepatan maju poros (v)',
-    body: 'Hubungan kinematik langsung dari ulir: v = (ω / 2π) · l.',
+    title: 'Kecepatan maju poros ($v$)',
+    body: 'Hubungan kinematik langsung dari ulir: $v = (\\omega / 2\\pi)l$.',
   },
   powerBar: {
     title: 'Alokasi neraca daya ulir',
-    body: 'Perbandingan real-time porsi daya masuk (P_applied) yang menjadi kerja berguna (P_exert), rugi gesekan (P_loss), dan energi regangan poros (dE_stretch/dt).',
+    body: 'Perbandingan real-time porsi daya masuk ($P_{\\text{applied}}$) yang menjadi kerja berguna ($P_{\\text{exert}}$), rugi gesekan ($P_{\\text{loss}}$), dan energi regangan poros ($dE_{\\text{stretch}}/dt$).',
   },
 };
 

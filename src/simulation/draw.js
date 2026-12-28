@@ -163,3 +163,113 @@ export function drawDottedText(ctx, prefix, rest, x, baselineY, color = '#a1a1a6
   ctx.restore();
   return { x: sx, y: baselineY - 12, w: total, h: 14 };
 }
+
+// Pecah teks yang mengandung token `sym_sub` (mis. `N_p`, `ω′_a`, `τ_out`) menjadi segmen biasa dan matematika.
+function parseMathRuns(text) {
+  const re = /([A-Za-zα-ωΑ-Ω]+′?)_([A-Za-z0-9,]+)/g;
+  const runs = [];
+  let last = 0;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) runs.push({ text: text.slice(last, m.index) });
+    runs.push({ sym: m[1], sub: m[2] });
+    last = re.lastIndex;
+  }
+  if (last < text.length) runs.push({ text: text.slice(last) });
+  return runs;
+}
+
+function measureMathRuns(ctx, text, font, size, weight) {
+  const mathFont = `italic ${weight} ${Math.round(size * 1.12)}px "KaTeX_Math", "KaTeX_Main", Georgia, serif`;
+  const subFont = `500 ${Math.max(8, Math.round(size * 0.72))}px "KaTeX_Main", "IBM Plex Sans", Georgia, serif`;
+  const runs = parseMathRuns(text);
+  let totalW = 0;
+  ctx.save();
+  const items = runs.map((r) => {
+    if (!r.sym) {
+      ctx.font = font;
+      const w = ctx.measureText(r.text).width;
+      totalW += w;
+      return { ...r, w };
+    }
+    const base = r.sym.endsWith('′') ? r.sym.slice(0, -1) : r.sym;
+    const prime = r.sym.endsWith('′') ? '′' : '';
+    ctx.font = mathFont;
+    const bw = ctx.measureText(base).width;
+    let pw = 0;
+    if (prime) {
+      ctx.font = `400 ${Math.round(size * 1.05)}px "KaTeX_Main", Georgia, serif`;
+      pw = ctx.measureText(prime).width;
+    }
+    ctx.font = subFont;
+    const subw = ctx.measureText(r.sub).width;
+    const w = bw + pw + 0.6 + subw;
+    totalW += w;
+    return { base, prime, sub: r.sub, bw, pw, subw, w };
+  });
+  ctx.restore();
+  return { items, totalW, mathFont, subFont };
+}
+
+function paintMathRuns(ctx, measured, startX, baselineY, font, size, color) {
+  let cx = startX;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = color;
+  for (const r of measured.items) {
+    if (!r.base) {
+      ctx.font = font;
+      ctx.fillText(r.text, cx, baselineY);
+      cx += r.w;
+    } else {
+      ctx.font = measured.mathFont;
+      ctx.fillText(r.base, cx, baselineY);
+      if (r.prime) {
+        ctx.font = `400 ${Math.round(size * 1.05)}px "KaTeX_Main", Georgia, serif`;
+        ctx.fillText(r.prime, cx + r.bw + 0.3, baselineY - Math.round(size * 0.08));
+      }
+      ctx.font = measured.subFont;
+      ctx.fillText(r.sub, cx + r.bw + r.pw + 0.6, baselineY + Math.round(size * 0.24));
+      cx += r.w;
+    }
+  }
+  ctx.restore();
+}
+
+// Gambar teks kanvas dengan subskrip matematika asli (bukan garis bawah literal seperti `N_p`).
+export function drawMathSubText(ctx, text, x, baselineY, opts = {}) {
+  const {
+    font = '400 11px "IBM Plex Mono", monospace',
+    size = 11,
+    weight = '500',
+    color = '#ededed',
+    align = 'left',
+  } = opts;
+  const measured = measureMathRuns(ctx, text, font, size, weight);
+  const startX = align === 'center' ? x - measured.totalW / 2 : align === 'right' ? x - measured.totalW : x;
+  paintMathRuns(ctx, measured, startX, baselineY, font, size, color);
+  return { x: startX, y: baselineY - size, w: measured.totalW, h: size + 4 };
+}
+
+// Gambar tag pill berlatar gelap dengan dukungan subskrip matematika asli (mis. `ω′_a = 0`).
+export function drawMathPill(ctx, showLabels, x, y, text, color, align = 'left') {
+  if (!showLabels) return null;
+  const font = '400 11px "IBM Plex Mono", monospace';
+  const size = 11;
+  const padX = 6;
+  const boxH = 19;
+  const measured = measureMathRuns(ctx, text, font, size, '500');
+  const boxW = measured.totalW + padX * 2;
+  const rx = align === 'center' ? x - boxW / 2 : align === 'right' ? x - boxW : x;
+  const ry = y - boxH / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 15, 16, 0.9)';
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.fillRect(rx, ry, boxW, boxH);
+  ctx.strokeRect(rx, ry, boxW, boxH);
+  ctx.restore();
+  paintMathRuns(ctx, measured, rx + padX, y + 3.5, font, size, color);
+  return { x: rx, y: ry, w: boxW, h: boxH };
+}

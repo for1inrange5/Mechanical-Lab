@@ -12,9 +12,9 @@ export default function HistoryChart({ mode, jetSubMode = 'plate', pumpSubMode =
           </h2>
           <p className="text-[12px] text-inkMuted mt-0.5">
             {mode === 'planetary'
-              ? 'Kecepatan absolut sun (ω_s), ring (ω_r), dan arm (ω_a) dalam rpm (positif = CCW)'
+              ? <>Kecepatan absolut sun (<Tex math="\omega_s" />), ring (<Tex math="\omega_r" />), dan arm (<Tex math="\omega_a" />) dalam rpm (positif = CCW)</>
               : mode === 'screw'
-                ? 'Daya masuk (P_applied), kerja dorong keluar (P_exert), dan rugi gesekan (P_loss) dalam Watt'
+                ? <>Daya masuk (<Tex math="P_{\text{applied}}" />), kerja dorong keluar (<Tex math="P_{\text{exert}}" />), dan rugi gesekan (<Tex math="P_{\text{loss}}" />) dalam Watt</>
                 : mode === 'pump'
               ? (isPumpMulti
                 ? 'Daya poros pompa (P_in), daya motor (P_motor), dan daya silinder (P_cyl) dalam in·lbf/s'

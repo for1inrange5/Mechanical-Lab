@@ -1,4 +1,5 @@
 import { fmt1 } from '../lib/format.js';
+import { RichText } from './Tex.jsx';
 
 export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectInfo, onCanvasMove, onCanvasLeave }) {
   // Mouse/pen memakai hover; sentuhan memakai tap (pointerdown) agar tooltip tidak langsung hilang saat jari diangkat.
@@ -43,8 +44,8 @@ export default function SimulationCanvas({ canvasRef, mode, telemetry, inspectIn
         />
         {inspectInfo && (
           <div role="status" aria-live="polite" className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-auto sm:max-w-[340px] bg-bgDeep/95 border hairline rounded-[8px] px-3 py-2 text-[12px] leading-snug text-inkSecondary pointer-events-none">
-            <div className="font-medium text-inkPrimary mb-0.5">{inspectInfo.title}</div>
-            <div>{inspectInfo.body}</div>
+            <div className="font-medium text-inkPrimary mb-0.5"><RichText text={inspectInfo.title} /></div>
+            <div><RichText text={inspectInfo.body} /></div>
           </div>
         )}
       </div>

@@ -153,8 +153,8 @@ export function ScenarioControls({ sim, mOutEff }) {
               <button type="button" className="btn-secondary h-10 lg:h-7 px-1 text-[11px]" onClick={() => applyPlanetaryPreset('overdrive')}>{PLANETARY_PRESETS.overdrive.label}</button>
             </div>
           </div>
-          <div className="text-[11.5px] font-mono text-inkMuted px-1 leading-snug">
-            N_p = (N_r − N_s)/2 = {planetNp} gigi · + = CCW
+          <div className="text-[11.5px] text-inkMuted px-1 leading-snug">
+            <Tex math={`N_p = \\frac{N_r - N_s}{2} = ${planetNp}`} /> gigi · <span className="font-mono">+ = CCW</span>
           </div>
         </>
       )}

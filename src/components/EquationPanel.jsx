@@ -18,15 +18,15 @@ export default function EquationPanel({
         ? `\\frac{\\omega_a}{\\omega_s} = \\frac{N_s}{N_r + N_s} = \\frac{${planetary.ns}}{${planetary.nr + planetary.ns}} = ${planetary.ratio.toFixed(3).replace('.', '{,}')}`
         : `\\frac{\\omega_r}{\\omega_a} = \\frac{N_r + N_s}{N_r} = \\frac{${planetary.nr + planetary.ns}}{${planetary.nr}} = ${planetary.ratio.toFixed(3).replace('.', '{,}')}`;
     const insight = planetary.lock === 'arm'
-      ? `Arm dikunci (ω_a = 0): output ring berputar berlawanan arah dengan input (${fmt1(planetary.torqueMult)}× torsi, seperti gigi mundur/reverse transmisi otomatis).`
+      ? <>Arm dikunci (<Tex math="\omega_a = 0" />): output ring berputar berlawanan arah dengan input ({fmt1(planetary.torqueMult)}× torsi, seperti gigi mundur/reverse transmisi otomatis).</>
       : planetary.lock === 'ring'
-        ? `Ring dikunci (ω_r = 0): output arm searah namun lebih lambat dengan torsi naik ${fmt1(planetary.torqueMult)}× (dipakai pada gigi 1, bor listrik, dan final drive).`
-        : `Sun dikunci (ω_s = 0): output ring berputar lebih cepat dari input arm (overdrive, rasio ${planetary.ratio.toFixed(2).replace('.', ',')}×) dengan torsi lebih ringan.`;
+        ? <>Ring dikunci (<Tex math="\omega_r = 0" />): output arm searah namun lebih lambat dengan torsi naik {fmt1(planetary.torqueMult)}× (dipakai pada gigi 1, bor listrik, dan final drive).</>
+        : <>Sun dikunci (<Tex math="\omega_s = 0" />): output ring berputar lebih cepat dari input arm (overdrive, rasio {planetary.ratio.toFixed(2).replace('.', ',')}×) dengan torsi lebih ringan.</>;
     return (
       <div className="surface-card p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
         <div>
           <h2 className="text-[15px] font-medium text-inkPrimary">Penurunan Patrick Petri (live)</h2>
-          <p className="text-[12px] text-inkMuted mt-0.5">Kunci komponen {planetary.lockedName.toLowerCase()} (ω = 0) lalu selesaikan aljabarnya</p>
+          <p className="text-[12px] text-inkMuted mt-0.5">Kunci komponen {planetary.lockedName.toLowerCase()} (<Tex math="\omega = 0" />) lalu selesaikan aljabarnya</p>
         </div>
         <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
           <div className="text-[12px] text-inkMuted">1. Persamaan dasar (arm ditahan &amp; relatif)</div>
@@ -49,7 +49,7 @@ export default function EquationPanel({
         <div className="surface-raised p-3 sm:p-3.5 flex flex-col gap-2">
           <div className="text-[12px] text-inkMuted">3. Torsi ideal (daya kekal)</div>
           <div className="text-[12.5px] text-amberTone py-0.5 overflow-x-auto overflow-y-hidden">
-            <Tex math={`\\tau_{\\text{out}} = \\tau_{\\text{in}}\\frac{\\omega_{\\text{in}}}{|\\omega_{\\text{out}}|} = ${fmtTex1(planetary.torqueIn)} \\times ${fmtTex1(planetary.torqueMult)} = ${fmtTex1(planetary.torqueOut)}\\;\\text{N}\\cdot\\text{m}`} />
+            <Tex math={`\\tau_{\\text{out}} = \\tau_{\\text{in}}\\frac{|\\omega_{\\text{in}}|}{|\\omega_{\\text{out}}|} = ${fmtTex1(planetary.torqueIn)} \\times ${fmtTex1(planetary.torqueMult)} = ${fmtTex1(planetary.torqueOut)}\\;\\text{N}\\cdot\\text{m}`} />
           </div>
         </div>
         <div className="text-[13px] text-inkSecondary leading-relaxed">{insight}</div>
@@ -60,7 +60,7 @@ export default function EquationPanel({
   if (mode === 'screw') {
     const wExpr = screw.isExactTwoPi ? '2\\pi' : fmtTex2(screw.omega);
     const insight = screw.pApplied < 0.05
-      ? 'Tidak ada daya masuk (ω = 0 atau torsi nol), sehingga laju maju poros dan rugi gesekan nol.'
+      ? <>Tidak ada daya masuk (<Tex math="\omega = 0" /> atau torsi nol), sehingga laju maju poros dan rugi gesekan nol.</>
       : screw.selfLocking
         ? `Rugi gesekan ${screw.lossPct}% membuat efisiensi turun ke ${Math.round(screw.effPct)}%, namun lead kecil tetap memberi gaya dorong ${fmtInt(screw.fExert)} N (≈ ${fmtInt(screw.kgfExert)} kgf) dan membuat ulir bersifat self-locking.`
         : screw.lossPct === 0 && screw.stretchPct === 0
